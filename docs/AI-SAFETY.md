@@ -1,0 +1,16 @@
+# Granice sestre
+
+SestraMedi nije medicinsko sredstvo. Pomaže da se zapamti, rasporedi i razume ono što je lekar napisao.
+
+**Sme:** podsetnici, raspored lekova i aktivnosti, termini i uputi, objašnjenje medicinskih izraza iz dokumenata
+običnim jezikom, odgovori iz podataka koje je korisnik već uneo.
+
+**Ne sme:** medicinsko mišljenje, tumačenje simptoma, ocena da li je nalaz dobar ili loš, predlog promene terapije.
+Tada upućuje na izabranog lekara ili specijalistu i nudi logistiku: broj za zakazivanje, ime lekara, ustanovu,
+pomoć da se zapiše pitanje za lekara. Hitni slučajevi: 194 ili 112.
+
+Raspored lekova pravi i menja lekar; aplikacija ga samo prati, podseća i predlaže kako da se nastavi
+posle preskočene doze po pravilima koja je lekar dao. Svaka promena terapije ide preko lekara.
+
+Dve linije zaštite: `classify()` u `src/features/nurse/safety.ts` radi na telefonu pre svakog AI poziva,
+a `NURSE_SYSTEM_PROMPT_SR` u `prompt.ts` ponavlja ista pravila cloud modelu.

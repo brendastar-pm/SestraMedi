@@ -1,0 +1,30 @@
+# Arhitektura
+
+Jedan paket na telefonu: chat je ulaz u sve, moduli rade lokalno, a dva cloud servisa se koriste samo uz saglasnost.
+
+| Deo | Gde radi | Status |
+| --- | --- | --- |
+| Chat sa sestrom (tekst, glas, prilozi, emoji/GIF kao signal raspoloženja, podsetnici kao kartice) | telefon | osnova |
+| Granice sestre (`safety.ts`) | telefon | gotovo, sa testovima |
+| Uklanjanje identifikatora (`redact.ts`) | telefon | gotovo, sa testovima |
+| Šifrovana baza (SQLCipher, ključ u Keychain/Keystore) | telefon | osnova |
+| Centar za privatnost (saglasnosti, brisanje) | telefon | osnova |
+| Raspored lekova i aktivnosti, preračun posle preskočene doze | telefon | faza 2 |
+| Kalendar telefona (expo-calendar) i alarmi (expo-notifications, `alarmClock` na Androidu) | telefon | faza 2 |
+| Slikanje dokumenata i OCR (ML Kit / Apple Vision) | telefon | faza 1 i 3 |
+| AI objašnjenja | cloud model, samo redigovan tekst | faza 3 |
+| Šifrovana kopija | korisnikov Google Drive (appDataFolder) / iCloud | faza 4 |
+
+## Ciljni uređaj za pilot
+
+Xiaomi Redmi 8, Android 10, 3 do 4 GB RAM. Na njemu nema Gemini Nano niti dovoljno memorije za lokalni jezički model,
+pa se AI objašnjenja rade u cloudu (hibrid). OCR i raspored rade lokalno. Expo SDK 58 podržava Android 7+.
+
+Prepoznavanje govora na Androidu podrazumevano koristi Google servis, što znači da glas može da napusti telefon.
+To mora da bude posebna saglasnost ili da se koristi offline paket za srpski, ako postoji. Proveriti u fazi 3.
+
+## Backup
+
+`android.allowBackup` je isključen: Androidov automatski backup ima limit od 25 MB i ne kontrolišemo šta ide.
+Umesto toga aplikacija pravi sopstvenu šifrovanu kopiju (ključ izveden iz lozinke korisnika) i čuva je
+u korisnikovom Google Drive ili iCloud prostoru. Mi nemamo server niti kopiju podataka.

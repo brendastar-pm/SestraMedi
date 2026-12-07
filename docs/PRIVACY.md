@@ -1,0 +1,19 @@
+# Privatnost i GDPR
+
+Zdravstveni podaci su posebna kategorija (čl. 9 GDPR; srpski Zakon o zaštiti podataka o ličnosti).
+Osnov obrade je izričita saglasnost, posebno za svaku svrhu. Sve je isključeno dok korisnik ne kaže da.
+
+| Funkcija | Član GDPR | Gde u kodu | Faza |
+| --- | --- | --- | --- |
+| Saglasnosti po svrsi (zdravstveni podaci, AI cloud, cloud kopija, statistika), povlačenje jednim dodirom | 6, 7, 9 | `features/privacy/consent.ts`, `app/privacy.tsx` | osnova |
+| Brisanje svih podataka | 17 | `data/db.ts` `deleteAllData` | osnova (fajlovi i cloud: TODO) |
+| Pregled svih podataka | 15 | `app/privacy.tsx` | 1 |
+| Izvoz (PDF + JSON/ZIP sa originalima) | 20 | | 1 |
+| Ispravka pogrešno pročitanih podataka | 16 | | 1 |
+| Rok čuvanja i automatsko brisanje | 5(1)(e) | | 2 |
+| Dnevnik slanja van telefona | 5(2), 15 | tabela `disclosure_log` | 3 |
+| Pauza AI obrade bez brisanja | 18, 21 | | 3 |
+
+Pre objave, van koda: DPIA, evidencija obrade, ugovor o obradi sa AI provajderom (nulto čuvanje podataka;
+Claude API trenutno nema EU obradu, pa treba standardne ugovorne klauzule ili EU provajder), politika privatnosti SR/EN,
+procedura za povredu podataka (72 sata), pravni subjekt kao rukovalac.

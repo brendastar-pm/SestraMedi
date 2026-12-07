@@ -1,0 +1,76 @@
+import * as Crypto from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+export const DB_NAME = 'sestramedi.db';
+const KEY_NAME = 'sestramedi.db.key';
+
+/** Random 256-bit key, created on first launch and kept in Keychain / Keystore only. */
+async function getOrCreateKey(): Promise<string> {
+  const existing = await SecureStore.getItemAsync(KEY_NAME);
+  if (existing) return existing;
+  const bytes = Crypto.getRandomBytes(32);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  await SecureStore.setItemAsync(KEY_NAME, hex, {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  });
+  return hex;
+}
+
+const MIGRATIONS: string[] = [
+  `CREATE TABLE IF NOT EXISTS messages (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     author TEXT NOT NULL CHECK (author IN ('nurse','user')),
+     kind TEXT NOT NULL DEFAULT 'text',
+     body TEXT NOT NULL,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE IF NOT EXISTS consents (
+     purpose TEXT PRIMARY KEY,
+     granted INTEGER NOT NULL,
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE IF NOT EXISTS documents (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     file_path TEXT NOT NULL,
+     kind TEXT NOT NULL,
+     doctor TEXT,
+     institution TEXT,
+     issued_on TEXT,
+     extracted_text TEXT,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE IF NOT EXISTS disclosure_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     recipient TEXT NOT NULL,
+     purpose TEXT NOT NULL,
+     summary TEXT NOT NULL,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );`,
+];
+
+/** Pass as SQLiteProvider onInit: unlocks the encrypted database and runs migrations. */
+export async function initDatabase(db: SQLiteDatabase): Promise<void> {
+  const key = await getOrCreateKey();
+  await db.execAsync(`PRAGMA key = "x'${key}'"`);
+  if (!__DEV__) {
+    const cipher = await db.getFirstAsync<{ cipher_version: string }>('PRAGMA cipher_version');
+    if (!cipher) throw new Error('SQLCipher is not available: refusing to store health data unencrypted.');
+  }
+  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  let version = row?.user_version ?? 0;
+  while (version < MIGRATIONS.length) {
+    await db.execAsync(MIGRATIONS[version]);
+    version += 1;
+    await db.execAsync(`PRAGMA user_version = ${version}`);
+  }
+}
+
+/** GDPR art. 17: erase everything this app stores on the device. */
+export async function deleteAllData(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(
+    'DELETE FROM messages; DELETE FROM consents; DELETE FROM documents; DELETE FROM disclosure_log;',
+  );
+  // TODO(phase 1): also delete encrypted document files and cloud backup copies.
+}
