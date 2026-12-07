@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { respond } from '../features/nurse/respond';
@@ -16,6 +16,7 @@ export default function ChatScreen() {
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState('');
+  const listRef = useRef<FlatList<Message>>(null);
   // TODO(phase 1): load and save messages in the encrypted database.
   const [messages, setMessages] = useState<Message[]>([
     { id: 'greeting', author: 'nurse', body: t('nurseGreeting') },
@@ -35,6 +36,8 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <FlatList
+        ref={listRef}
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         style={styles.flex}
         contentContainerStyle={styles.list}
         data={messages}
@@ -91,6 +94,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     minHeight: theme.touch,
     fontSize: theme.font.body,
     paddingHorizontal: theme.space.md,
