@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { Lang } from '../i18n/strings';
 import { theme } from '../theme';
 
-const OPTIONS: Array<{ lang: Lang; label: string }> = [
+const OPTIONS: { lang: Lang; label: string }[] = [
   { lang: 'sr', label: 'Srpski (latinica)' },
   { lang: 'en', label: 'English' },
 ];

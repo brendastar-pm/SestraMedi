@@ -18,7 +18,7 @@ export interface RedactOptions {
   knownNames?: string[];
 }
 
-const PATTERNS: Array<[RedactionKind, RegExp]> = [
+const PATTERNS: [RedactionKind, RegExp][] = [
   ['EMAIL', /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu],
   // JMBG: 13 digits. LBO: 11 digits. Checked longest first.
   ['JMBG', /(?<!\d)\d{13}(?!\d)/g],

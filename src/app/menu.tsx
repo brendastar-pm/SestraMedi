@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
 import { theme } from '../theme';
 
-const ITEMS: Array<{ label: StringKey; href: Href }> = [
+const ITEMS: { label: StringKey; href: Href }[] = [
   { label: 'section.schedule', href: '/section/schedule' },
   { label: 'section.appointments', href: '/section/appointments' },
   { label: 'section.medications', href: '/section/medications' },
