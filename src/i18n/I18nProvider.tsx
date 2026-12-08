@@ -1,5 +1,7 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getLocales } from 'expo-localization';
+import { useSQLiteContext } from 'expo-sqlite';
+import { getSetting, setSetting } from '../data/db';
 import { strings, type Lang, type StringKey } from './strings';
 
 interface I18n {
@@ -15,11 +17,26 @@ function deviceLang(): Lang {
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  // TODO(phase 1): persist the choice in the local database.
-  const [lang, setLang] = useState<Lang>(deviceLang);
+  const db = useSQLiteContext();
+  const [lang, setLangState] = useState<Lang>(deviceLang);
+
+  useEffect(() => {
+    getSetting(db, 'lang').then((saved) => {
+      if (saved === 'sr' || saved === 'en') setLangState(saved);
+    });
+  }, [db]);
+
+  const setLang = useCallback(
+    (next: Lang) => {
+      setLangState(next);
+      setSetting(db, 'lang', next);
+    },
+    [db],
+  );
+
   const value = useMemo<I18n>(
     () => ({ lang, setLang, t: (key) => strings[lang][key] }),
-    [lang],
+    [lang, setLang],
   );
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

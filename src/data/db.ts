@@ -47,7 +47,24 @@ const MIGRATIONS: string[] = [
      summary TEXT NOT NULL,
      created_at TEXT NOT NULL DEFAULT (datetime('now'))
    );`,
+  `CREATE TABLE IF NOT EXISTS settings (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL
+   );`,
 ];
+
+export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
+  const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
+  return row?.value ?? null;
+}
+
+export async function setSetting(db: SQLiteDatabase, key: string, value: string): Promise<void> {
+  await db.runAsync(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    key,
+    value,
+  );
+}
 
 /** Pass as SQLiteProvider onInit: unlocks the encrypted database and runs migrations. */
 export async function initDatabase(db: SQLiteDatabase): Promise<void> {
@@ -70,7 +87,7 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
 /** GDPR art. 17: erase everything this app stores on the device. */
 export async function deleteAllData(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(
-    'DELETE FROM messages; DELETE FROM consents; DELETE FROM documents; DELETE FROM disclosure_log;',
+    'DELETE FROM messages; DELETE FROM consents; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
   );
   // TODO(phase 1): also delete encrypted document files and cloud backup copies.
 }

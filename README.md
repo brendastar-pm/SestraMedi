@@ -20,7 +20,8 @@ Detalji: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PRIVACY.md](docs/PR
 npm install
 npm test            # testovi za uklanjanje identifikatora i granice sestre
 npm run typecheck
-npx expo run:android   # development build (SQLCipher ne radi u Expo Go)
+npm run android        # development build u emulatoru ili na telefonu (SQLCipher ne radi u Expo Go)
+npx expo start         # posle prvog builda: izmene bez novog builda, taster "a"
 ```
 
 Builds za prodavnice: `npx eas-cli@latest build`.
