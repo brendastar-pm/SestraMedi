@@ -182,15 +182,23 @@ export function formatMedicine(m: Medicine): string {
  */
 export function documentSummary(
   doc: ParsedDocument,
-  opts: { lang: Lang; name: string; textFound: boolean },
+  opts: { lang: Lang; name: string; textFound: boolean; unsupported?: boolean },
 ): string {
-  const { lang, name, textFound } = opts;
+  const { lang, name, textFound, unsupported } = opts;
   const sr = lang === 'sr';
   const lines: string[] = [
     sr
       ? `Primila sam dokument „${name}“ i sačuvala ga samo na ovom telefonu.`
       : `I received the document "${name}" and saved it only on this phone.`,
   ];
+  if (unsupported) {
+    lines.push(
+      sr
+        ? 'Za ovu vrstu fajla još ne umem da pročitam tekst. Čitam slike i PDF; možete i da slikate dokument.'
+        : 'I cannot read text from this kind of file yet. I read pictures and PDFs; you can also photograph the document.',
+    );
+    return lines.join('\n');
+  }
   if (!textFound) {
     lines.push(
       sr

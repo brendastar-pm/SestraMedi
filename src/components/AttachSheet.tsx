@@ -5,13 +5,13 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
 import { theme } from '../theme';
 
-const OPTIONS: { source: UploadSource; icon: string; label: StringKey }[] = [
+const OPTIONS: { source: UploadSource; icon: string; label: StringKey; hint?: StringKey }[] = [
   { source: 'camera', icon: '📷', label: 'attach.camera' },
-  { source: 'gallery', icon: '🖼️', label: 'attach.gallery' },
-  { source: 'file', icon: '📄', label: 'attach.file' },
+  { source: 'file', icon: '📁', label: 'attach.file', hint: 'attach.fileHint' },
+  { source: 'cloud', icon: '☁️', label: 'attach.cloud', hint: 'attach.cloudHint' },
 ];
 
-/** Bottom sheet with large buttons: photograph, gallery or file. */
+/** Bottom sheet with large buttons: photograph, a file from the phone, or a file from the cloud. */
 export function AttachSheet({
   visible,
   onClose,
@@ -40,7 +40,10 @@ export function AttachSheet({
             }}
           >
             <Text style={styles.icon}>{o.icon}</Text>
-            <Text style={styles.label}>{t(o.label)}</Text>
+            <View style={styles.labels}>
+              <Text style={styles.label}>{t(o.label)}</Text>
+              {o.hint ? <Text style={styles.hint}>{t(o.hint)}</Text> : null}
+            </View>
           </Pressable>
         ))}
         <Pressable accessibilityRole="button" style={[styles.option, styles.cancel]} onPress={onClose}>
@@ -71,7 +74,9 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.background,
   },
   icon: { fontSize: 28 },
-  label: { flex: 1, fontSize: theme.font.body, color: theme.color.text },
+  labels: { flex: 1, paddingVertical: theme.space.sm },
+  label: { fontSize: theme.font.body, color: theme.color.text },
+  hint: { fontSize: theme.font.small, color: theme.color.textMuted },
   cancel: { justifyContent: 'center', backgroundColor: 'transparent' },
   cancelText: { textAlign: 'center', color: theme.color.primary, fontWeight: '600' },
 });

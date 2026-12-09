@@ -7,7 +7,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import { loadConsents, setConsent } from '../privacy/consent';
 import { addDocument, type PickedFile, type StoredDocument } from './store';
 
-export type UploadSource = 'camera' | 'gallery' | 'file';
+export type UploadSource = 'camera' | 'file' | 'cloud';
 
 /** Storing a document needs the health-data consent (GDPR art. 9). Asks once, in plain words. */
 function askConsent(t: ReturnType<typeof useI18n>['t']): Promise<boolean> {
@@ -25,27 +25,23 @@ function askConsent(t: ReturnType<typeof useI18n>['t']): Promise<boolean> {
 }
 
 async function pick(source: UploadSource, t: ReturnType<typeof useI18n>['t']): Promise<PickedFile | null> {
-  if (source === 'file') {
+  if (source === 'file' || source === 'cloud') {
+    // Android's system file picker (Storage Access Framework). It also lists cloud providers
+    // the user is signed in to, such as Google Drive and Google Photos, in its side menu.
     const res = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/*'],
+      type: source === 'file' ? '*/*' : ['application/pdf', 'image/*'],
       copyToCacheDirectory: true,
     });
     if (res.canceled || !res.assets[0]) return null;
     const a = res.assets[0];
     return { uri: a.uri, name: a.name, mimeType: a.mimeType };
   }
-  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1 };
-  let res: ImagePicker.ImagePickerResult;
-  if (source === 'camera') {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert(t('attach.cameraDenied'));
-      return null;
-    }
-    res = await ImagePicker.launchCameraAsync(options);
-  } else {
-    res = await ImagePicker.launchImageLibraryAsync(options);
+  const perm = await ImagePicker.requestCameraPermissionsAsync();
+  if (!perm.granted) {
+    Alert.alert(t('attach.cameraDenied'));
+    return null;
   }
+  const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
   if (res.canceled || !res.assets[0]) return null;
   const a = res.assets[0];
   return { uri: a.uri, name: a.fileName ?? a.uri.split('/').pop() ?? 'slika.jpg', mimeType: a.mimeType };

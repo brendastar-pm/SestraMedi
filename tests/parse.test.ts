@@ -68,4 +68,6 @@ test('summary only repeats what was read', () => {
   assert.doesNotMatch(s, /\b(opasn\w*|normaln\w*|dobar|loš)\b/i);
   const empty = documentSummary(parseDocument(''), { lang: 'en', name: 'x.jpg', textFound: false });
   assert.match(empty, /could not read/);
+  const other = documentSummary(parseDocument(''), { lang: 'sr', name: 'x.docx', textFound: false, unsupported: true });
+  assert.match(other, /ovu vrstu fajla/);
 });

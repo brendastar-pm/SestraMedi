@@ -15,6 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AttachSheet } from '../components/AttachSheet';
 import { documentSummary } from '../features/documents/parse';
+import { isReadable } from '../features/documents/store';
 import { useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
 import { respond } from '../features/nurse/respond';
 import { useI18n } from '../i18n/I18nProvider';
@@ -56,7 +57,12 @@ export default function ChatScreen() {
     const doc = await upload(source);
     if (!doc) return;
     const now = Date.now();
-    const summary = documentSummary(doc.parsed, { lang, name: doc.name, textFound: doc.text.trim().length > 0 });
+    const summary = documentSummary(doc.parsed, {
+      lang,
+      name: doc.name,
+      textFound: doc.text.trim().length > 0,
+      unsupported: !isReadable(doc.mimeType, doc.name),
+    });
     setMessages((m) => [
       ...m,
       { id: `d${now}`, author: 'user', body: `📄 ${doc.name}`, doc: { id: doc.id, preview: doc.previewPath } },

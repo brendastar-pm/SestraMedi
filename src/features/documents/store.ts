@@ -64,6 +64,20 @@ export function isPdf(mimeType: string | null | undefined, name: string): boolea
   return mimeType === 'application/pdf' || /\.pdf$/i.test(name);
 }
 
+function isPlainText(mimeType: string | null | undefined, name: string): boolean {
+  return mimeType === 'text/plain' || /\.txt$/i.test(name);
+}
+
+/** Text can be read on the device from pictures, PDFs and plain text; other files are only stored. */
+export function isReadable(mimeType: string | null | undefined, name: string): boolean {
+  return (
+    isPdf(mimeType, name) ||
+    isPlainText(mimeType, name) ||
+    !!mimeType?.startsWith('image/') ||
+    /\.(jpe?g|png|webp|heic|bmp)$/i.test(name)
+  );
+}
+
 /** Reads the text of an image, or of the first pages of a PDF, on the device. */
 async function readText(file: File, pdf: boolean, folder: Directory): Promise<{ text: string; preview: string | null }> {
   if (!pdf) {
@@ -92,14 +106,20 @@ export async function addDocument(db: SQLiteDatabase, picked: PickedFile): Promi
   await new File(picked.uri).copy(stored);
 
   let text = '';
-  let preview: string | null = pdf ? null : stored.uri;
-  try {
-    ({ text, preview } = await readText(stored, pdf, folder));
-  } catch (e) {
-    console.warn('OCR failed', e);
+  const readable = isReadable(picked.mimeType, picked.name);
+  const plain = isPlainText(picked.mimeType, picked.name);
+  let preview: string | null = readable && !pdf && !plain ? stored.uri : null;
+  if (plain) {
+    text = await stored.text();
+  } else if (readable) {
+    try {
+      ({ text, preview } = await readText(stored, pdf, folder));
+    } catch (e) {
+      console.warn('OCR failed', e);
+    }
   }
   const parsed = parseDocument(text);
-  const mimeType = picked.mimeType ?? (pdf ? 'application/pdf' : 'image/jpeg');
+  const mimeType = picked.mimeType ?? (pdf ? 'application/pdf' : readable ? 'image/jpeg' : 'application/octet-stream');
   const res = await db.runAsync(
     `INSERT INTO documents (file_path, kind, doctor, institution, issued_on, extracted_text, name, mime_type, preview_path, meta_json)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
