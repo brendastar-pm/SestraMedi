@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Text } from '../components/ui/Text';
 import { useSQLiteContext } from 'expo-sqlite';
 import { deleteAllData } from '../data/db';
 import { DEFAULT_CONSENTS, PURPOSES, loadConsents, setConsent, type Consents, type Purpose } from '../features/privacy/consent';

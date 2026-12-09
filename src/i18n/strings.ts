@@ -1,14 +1,15 @@
 export type Lang = 'sr' | 'en';
 
 const sr = {
-  appName: 'SestraMedi',
+  appName: 'Amiva',
+  appTagline: 'pomoćnica za zdravlje',
   menu: 'Meni',
   chatPlaceholder: 'Napišite poruku…',
   send: 'Pošalji',
   voice: 'Glasovna poruka',
   camera: 'Slikaj dokument',
   attach: 'Priloži',
-  nurseGreeting: 'Dobar dan! Ja sam vaša sestra. Pitajte me o lekovima, terminima ili nalazima.',
+  nurseGreeting: 'Dobar dan! Ja sam Mila, vaša pomoćnica za zdravlje. Pitajte me o lekovima, terminima ili nalazima.',
   aiNotConnected: 'Još učim. Uskoro ću moći da odgovorim i na ovo.',
   'section.schedule': 'Dnevni raspored',
   'section.appointments': 'Termini i uputi',
@@ -341,14 +342,15 @@ const sr = {
 export type StringKey = keyof typeof sr;
 
 const en: Record<StringKey, string> = {
-  appName: 'SestraMedi',
+  appName: 'Amiva',
+  appTagline: 'your health helper',
   menu: 'Menu',
   chatPlaceholder: 'Write a message…',
   send: 'Send',
   voice: 'Voice message',
   camera: 'Photograph a document',
   attach: 'Attach',
-  nurseGreeting: 'Hello! I am your nurse. Ask me about your medicines, appointments or reports.',
+  nurseGreeting: 'Hello! I am Mila, your health helper. Ask me about your medicines, appointments or reports.',
   aiNotConnected: "I'm still learning. Soon I'll be able to answer this too.",
   'section.schedule': 'Daily schedule',
   'section.appointments': 'Appointments and referrals',

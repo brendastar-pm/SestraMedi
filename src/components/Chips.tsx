@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Text } from './ui/Text';
 import { theme } from '../theme';
 
 /** A row of large, tappable choices. Scrolls sideways when it does not fit. */

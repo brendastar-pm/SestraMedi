@@ -1,7 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/ui/Text';
 import { AttachSheet } from '../components/AttachSheet';
 import { kindLabel } from '../features/documents/parse';
 import { deleteDocument, listDocuments, type StoredDocument } from '../features/documents/store';
