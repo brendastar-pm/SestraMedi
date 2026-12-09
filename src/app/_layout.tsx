@@ -36,6 +36,14 @@ function AppStack() {
       <Stack.Screen name="menu" options={{ title: t('menu'), presentation: 'modal' }} />
       <Stack.Screen name="privacy" options={{ title: t('section.privacy') }} />
       <Stack.Screen name="language" options={{ title: t('section.language') }} />
+      <Stack.Screen name="documents" options={{ title: t('section.documents') }} />
+      <Stack.Screen name="document/[id]" options={{ title: t('document.title') }} />
+      <Stack.Screen name="viewer/[id]" options={{ title: t('document.title') }} />
+      <Stack.Screen name="therapy/index" options={{ title: t('section.medications') }} />
+      <Stack.Screen name="therapy/[id]" options={{ title: t('section.medications') }} />
+      <Stack.Screen name="schedule" options={{ title: t('section.schedule') }} />
+      <Stack.Screen name="reports" options={{ title: t('section.reports') }} />
+      <Stack.Screen name="questions" options={{ title: t('section.questions') }} />
     </Stack>
   );
 }

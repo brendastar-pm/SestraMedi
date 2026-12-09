@@ -11,7 +11,11 @@ Jedan paket na telefonu: chat je ulaz u sve, moduli rade lokalno, a dva cloud se
 | Centar za privatnost (saglasnosti, brisanje) | telefon | osnova |
 | Raspored lekova i aktivnosti, preračun posle preskočene doze | telefon | faza 2 |
 | Kalendar telefona (expo-calendar) i alarmi (expo-notifications, `alarmClock` na Androidu) | telefon | faza 2 |
-| Slikanje dokumenata i OCR (ML Kit / Apple Vision) | telefon | faza 1 i 3 |
+| Upload dokumenata (kamera, galerija, PDF) i OCR (ML Kit, na telefonu); čitanje vrste, datuma, lekara, ustanove i lekova (`features/documents`) | telefon | faza 1: osnova (latinica; ćirilica i šifrovanje fajlova: TODO) |
+| Terapija iz dokumenata (lekovi, ishrana, aktivnost, praćenje, ostalo), svaka stavka vezana za dokument, lekara, datum i dijagnozu (doslovno); predlog dnevnog rasporeda samo po uputstvima lekara, fleksibilne stavke mogu da se pomere (`features/therapy`) | telefon | faza 1: osnova (pravila nad OCR tekstom; podsetnici/alarmi: TODO) |
+| Merenja (EKG, Holter, spirometrija, gasne analize, UZ, RTG/CT): vrsta dokumenta, odštampane vrednosti sa jedinicama i zaključak lekara doslovno; grafički zapisi se čuvaju i označe, ne čitaju se i ne tumače; pitanje za lekara uz dokument (`features/documents/measurements.ts`) | telefon | faza 1: osnova |
+| Nalazi: lista po vrsti i datumu uzimanja, vrednosti sa jedinicom, referentnim opsegom i oznakom kako su odštampani; ista vrednost kroz vreme (grafikon, bez mešanja jedinica) (`features/reports`) | telefon | faza 1: osnova |
+| Pitanja za lekara: predlozi kad u dokumentu nešto ne piše + sopstvena pitanja, izvor, datum, tema, odgovor (`features/questions`) | telefon | faza 1: osnova |
 | AI objašnjenja | cloud model, samo redigovan tekst | faza 3 |
 | Šifrovana kopija | korisnikov Google Drive (appDataFolder) / iCloud | faza 4 |
 

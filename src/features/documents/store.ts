@@ -1,0 +1,207 @@
+import { recognizeText } from '@infinitered/react-native-mlkit-text-recognition';
+import * as Crypto from 'expo-crypto';
+import { Directory, File, Paths } from 'expo-file-system';
+import type { SQLiteDatabase } from 'expo-sqlite';
+import PdfThumbnail from 'react-native-pdf-thumbnail';
+import { parseDocument, type ParsedDocument } from './parse';
+
+/**
+ * Documents live only in the app's private storage (not backed up, not visible to other apps)
+ * and their text is read on the device with ML Kit. Nothing here talks to the network.
+ * TODO(phase 1): encrypt the files with the database key, as the database already is.
+ */
+
+export interface PickedFile {
+  uri: string;
+  name: string;
+  mimeType?: string | null;
+}
+
+export interface StoredDocument {
+  id: number;
+  filePath: string;
+  name: string;
+  mimeType: string;
+  /** Page images for a PDF, the file itself for an image. */
+  previewPath: string | null;
+  parsed: ParsedDocument;
+  text: string;
+  createdAt: string;
+}
+
+interface DocumentRow {
+  id: number;
+  file_path: string;
+  kind: string;
+  doctor: string | null;
+  institution: string | null;
+  issued_on: string | null;
+  extracted_text: string | null;
+  name: string | null;
+  mime_type: string | null;
+  preview_path: string | null;
+  meta_json: string | null;
+  created_at: string;
+}
+
+const MAX_PDF_PAGES = 5;
+
+function documentsDir(): Directory {
+  const dir = new Directory(Paths.document, 'documents');
+  if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+  return dir;
+}
+
+function extensionOf(file: PickedFile): string {
+  const fromName = file.name.match(/\.([a-z0-9]{2,5})$/i)?.[1];
+  if (fromName) return fromName.toLowerCase();
+  if (file.mimeType === 'application/pdf') return 'pdf';
+  if (file.mimeType === 'image/png') return 'png';
+  return 'jpg';
+}
+
+export function isPdf(mimeType: string | null | undefined, name: string): boolean {
+  return mimeType === 'application/pdf' || /\.pdf$/i.test(name);
+}
+
+function isPlainText(mimeType: string | null | undefined, name: string): boolean {
+  return mimeType === 'text/plain' || /\.txt$/i.test(name);
+}
+
+/** Text can be read on the device from pictures, PDFs and plain text; other files are only stored. */
+export function isReadable(mimeType: string | null | undefined, name: string): boolean {
+  return (
+    isPdf(mimeType, name) ||
+    isPlainText(mimeType, name) ||
+    !!mimeType?.startsWith('image/') ||
+    /\.(jpe?g|png|webp|heic|bmp)$/i.test(name)
+  );
+}
+
+/** Reads the text of an image, or of the first pages of a PDF, on the device. */
+async function readText(file: File, pdf: boolean, folder: Directory): Promise<{ text: string; preview: string | null }> {
+  if (!pdf) {
+    const result = await recognizeText(file.uri);
+    return { text: result.text, preview: file.uri };
+  }
+  const pages = await PdfThumbnail.generateAllPages(file.uri, { quality: 90 });
+  const texts: string[] = [];
+  let preview: string | null = null;
+  for (const [i, page] of pages.entries()) {
+    // Keep the page images next to the PDF, so they are deleted with it.
+    const kept = new File(folder, `page-${i + 1}.jpg`);
+    await new File(page.uri).move(kept);
+    if (i === 0) preview = kept.uri;
+    if (i < MAX_PDF_PAGES) texts.push((await recognizeText(kept.uri)).text);
+  }
+  return { text: texts.join('\n\n'), preview };
+}
+
+/** Copies a picked file into private storage, reads it and saves a row in `documents`. */
+export async function addDocument(db: SQLiteDatabase, picked: PickedFile): Promise<StoredDocument> {
+  const pdf = isPdf(picked.mimeType, picked.name);
+  const folder = new Directory(documentsDir(), Crypto.randomUUID());
+  folder.create();
+  const stored = new File(folder, `original.${extensionOf(picked)}`);
+  await new File(picked.uri).copy(stored);
+
+  let text = '';
+  const readable = isReadable(picked.mimeType, picked.name);
+  const plain = isPlainText(picked.mimeType, picked.name);
+  let preview: string | null = readable && !pdf && !plain ? stored.uri : null;
+  if (plain) {
+    text = await stored.text();
+  } else if (readable) {
+    try {
+      ({ text, preview } = await readText(stored, pdf, folder));
+    } catch (e) {
+      console.warn('OCR failed', e);
+    }
+  }
+  const parsed = parseDocument(text);
+  const mimeType = picked.mimeType ?? (pdf ? 'application/pdf' : readable ? 'image/jpeg' : 'application/octet-stream');
+  const res = await db.runAsync(
+    `INSERT INTO documents (file_path, kind, doctor, institution, issued_on, extracted_text, name, mime_type, preview_path, meta_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    stored.uri,
+    parsed.kind,
+    parsed.doctor ?? null,
+    parsed.institution ?? null,
+    parsed.date ?? null,
+    text,
+    picked.name,
+    mimeType,
+    preview,
+    JSON.stringify({}),
+  );
+  const doc = await getDocument(db, res.lastInsertRowId);
+  if (!doc) throw new Error('Document was not saved');
+  return doc;
+}
+
+function fromRow(r: DocumentRow): StoredDocument {
+  const text = r.extracted_text ?? '';
+  // Read again from the text, so documents added earlier also get what newer readers find.
+  const fresh = parseDocument(text);
+  return {
+    id: r.id,
+    filePath: r.file_path,
+    name: r.name ?? r.file_path.split('/').pop() ?? '',
+    mimeType: r.mime_type ?? '',
+    previewPath: r.preview_path,
+    text: r.extracted_text ?? '',
+    createdAt: r.created_at,
+    parsed: text.trim()
+      ? fresh
+      : {
+          ...fresh,
+          kind: r.kind as ParsedDocument['kind'],
+          ...(r.issued_on ? { date: r.issued_on } : {}),
+          ...(r.doctor ? { doctor: r.doctor } : {}),
+          ...(r.institution ? { institution: r.institution } : {}),
+        },
+  };
+}
+
+export async function listDocuments(db: SQLiteDatabase): Promise<StoredDocument[]> {
+  const rows = await db.getAllAsync<DocumentRow>('SELECT * FROM documents ORDER BY id DESC');
+  return rows.map(fromRow);
+}
+
+export async function getDocument(db: SQLiteDatabase, id: number): Promise<StoredDocument | null> {
+  const row = await db.getFirstAsync<DocumentRow>('SELECT * FROM documents WHERE id = ?', id);
+  return row ? fromRow(row) : null;
+}
+
+/** Pictures to show in the viewer: the PDF's page images, or the picture itself. */
+export function documentPages(doc: StoredDocument): string[] {
+  if (isPdf(doc.mimeType, doc.name)) {
+    const folder = new File(doc.filePath).parentDirectory;
+    if (!folder.exists) return [];
+    return folder
+      .list()
+      .filter((f): f is File => f instanceof File && /page-\d+\.jpg$/.test(f.uri))
+      .sort((a, b) => pageNumber(a.uri) - pageNumber(b.uri))
+      .map((f) => f.uri);
+  }
+  return isReadable(doc.mimeType, doc.name) && doc.previewPath ? [doc.filePath] : [];
+}
+
+function pageNumber(uri: string): number {
+  return Number(uri.match(/page-(\d+)\.jpg$/)?.[1] ?? 0);
+}
+
+export async function deleteDocument(db: SQLiteDatabase, doc: StoredDocument): Promise<void> {
+  const folder = new File(doc.filePath).parentDirectory;
+  if (folder.exists) folder.delete();
+  // Its therapy items go too: they would have no origin left.
+  await db.runAsync('DELETE FROM therapy_items WHERE document_id = ?', doc.id);
+  await db.runAsync("DELETE FROM questions WHERE source_type = 'document' AND source_id = ?", doc.id);
+  await db.runAsync('DELETE FROM documents WHERE id = ?', doc.id);
+}
+
+/** GDPR art. 17: removes every stored document file. */
+export function deleteAllDocumentFiles(): void {
+  const dir = new Directory(Paths.document, 'documents');
+  if (dir.exists) dir.delete();
+}

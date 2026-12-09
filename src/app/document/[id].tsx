@@ -1,0 +1,214 @@
+import { File } from 'expo-file-system';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useState } from 'react';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { formatMedicine, kindLabel } from '../../features/documents/parse';
+import { findTakenDate, formatResultValue, isResult, resultValues } from '../../features/reports/labs';
+import { deleteDocument, documentPages, getDocument, type StoredDocument } from '../../features/documents/store';
+import { getDocumentNote, setDocumentNote } from '../../features/questions/store';
+import { useI18n } from '../../i18n/I18nProvider';
+import type { StringKey } from '../../i18n/strings';
+import { theme } from '../../theme';
+
+/** One document: preview, what was read from it, the full text, and delete. */
+export default function DocumentScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const db = useSQLiteContext();
+  const { t, lang } = useI18n();
+  const [doc, setDoc] = useState<StoredDocument | null>(null);
+  const [question, setQuestion] = useState('');
+  const [savedQuestion, setSavedQuestion] = useState('');
+
+  useEffect(() => {
+    getDocument(db, Number(id)).then(async (d) => {
+      const note = d ? await getDocumentNote(db, d.id) : '';
+      setDoc(d);
+      setQuestion(note);
+      setSavedQuestion(note);
+    });
+  }, [db, id]);
+
+  // Saved by itself a moment after typing stops, so nothing is lost when leaving the screen.
+  useEffect(() => {
+    if (!doc || question.trim() === savedQuestion) return;
+    const timer = setTimeout(() => {
+      setDocumentNote(db, doc.id, question.trim()).then(() => setSavedQuestion(question.trim()));
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [db, doc, question, savedQuestion]);
+
+  if (!doc) return <Stack.Screen options={{ title: t('document.title') }} />;
+
+  const values = resultValues(doc.text);
+  const taken = isResult(doc.parsed.kind) ? findTakenDate(doc.text) : undefined;
+  const fields: [StringKey, string | undefined][] = [
+    ['field.kind', kindLabel(doc.parsed.kind, lang)],
+    ['field.date', doc.parsed.date],
+    ['field.doctor', doc.parsed.doctor],
+    ['field.institution', doc.parsed.institution],
+  ];
+
+  function confirmDelete() {
+    if (!doc) return;
+    Alert.alert(t('document.delete'), t('document.deleteConfirm'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('delete'),
+        style: 'destructive',
+        onPress: async () => {
+          await deleteDocument(db, doc);
+          router.back();
+        },
+      },
+    ]);
+  }
+
+  async function openOriginal() {
+    if (!doc) return;
+    // Pictures and PDFs open in our own viewer with pinch-to-zoom; other files in the phone's app.
+    if (documentPages(doc).length) {
+      router.push({ pathname: '/viewer/[id]', params: { id: String(doc.id) } });
+      return;
+    }
+    const file = new File(doc.filePath);
+    if (await file.canPreview({ mimeType: doc.mimeType }))
+      await file.preview({ title: doc.name, mimeType: doc.mimeType });
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.page}>
+      <Stack.Screen options={{ title: t('document.title') }} />
+      {doc.previewPath ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('document.open')} onPress={openOriginal}>
+          <Image source={{ uri: doc.previewPath }} style={styles.preview} resizeMode="contain" />
+        </Pressable>
+      ) : null}
+      <Text style={styles.name}>{doc.name}</Text>
+
+      <Text style={styles.heading}>{t('document.read')}</Text>
+      <View style={styles.card}>
+        {fields
+          .filter(([, v]) => v)
+          .map(([k, v]) => (
+            <Text key={k} style={styles.text}>
+              <Text style={styles.label}>{t(k)}: </Text>
+              {v}
+            </Text>
+          ))}
+        {doc.parsed.medicines.length ? (
+          <>
+            <Text style={[styles.text, styles.label]}>{t('field.medicines')}:</Text>
+            {doc.parsed.medicines.map((m) => (
+              <Text key={m.name} style={styles.text}>
+                • {formatMedicine(m)}
+              </Text>
+            ))}
+          </>
+        ) : null}
+      </View>
+
+      {values.length || doc.parsed.conclusion ? (
+        <>
+          <Text style={styles.heading}>{t('document.values')}</Text>
+          <View style={styles.card}>
+            {taken ? (
+              <Text style={styles.text}>
+                <Text style={styles.label}>{t('field.date')}: </Text>
+                {taken.date}. ({t(taken.source === 'taken' ? 'reports.taken' : 'reports.issued')})
+              </Text>
+            ) : null}
+            {values.map((v) => (
+              <Text key={v.label} style={[styles.text, v.flag ? styles.flagged : null]}>
+                • {formatResultValue(v, t('reports.ref'))}
+                {v.flag ? `  — ${t('reports.flagged').toLowerCase()}` : ''}
+              </Text>
+            ))}
+            {doc.parsed.conclusion ? (
+              <Text style={styles.text}>
+                <Text style={styles.label}>{t('document.conclusion')}: </Text>„{doc.parsed.conclusion}“
+              </Text>
+            ) : null}
+            {isResult(doc.parsed.kind) && doc.parsed.doctor ? (
+              <Text style={styles.text}>
+                <Text style={styles.label}>{t('reports.readBy')}: </Text>
+                {doc.parsed.doctor}
+              </Text>
+            ) : null}
+            <Text style={styles.note}>{t('document.valuesNote')}</Text>
+          </View>
+        </>
+      ) : null}
+      {doc.parsed.graphic || !doc.text.trim() ? <Text style={styles.note}>{t('document.graphicNote')}</Text> : null}
+
+      <Text style={styles.heading}>{t('document.question')}</Text>
+      <View style={styles.card}>
+        <TextInput
+          accessibilityLabel={t('document.question')}
+          placeholder={t('document.questionHint')}
+          value={question}
+          onChangeText={setQuestion}
+          multiline
+          style={styles.input}
+        />
+        {savedQuestion && question.trim() === savedQuestion ? (
+          <Text style={styles.note}>✓ {t('document.questionSaved')}</Text>
+        ) : null}
+      </View>
+
+      <Text style={styles.heading}>{t('document.fullText')}</Text>
+      <View style={styles.card}>
+        <Text style={styles.small} selectable>
+          {doc.text.trim() || t('document.noText')}
+        </Text>
+      </View>
+
+      <Pressable accessibilityRole="button" style={styles.button} onPress={openOriginal}>
+        <Text style={styles.buttonText}>{t('document.open')}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" style={[styles.button, styles.danger]} onPress={confirmDelete}>
+        <Text style={[styles.buttonText, styles.dangerText]}>{t('document.delete')}</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { padding: theme.space.md, gap: theme.space.sm },
+  preview: { width: '100%', height: 320, borderRadius: theme.radius, backgroundColor: theme.color.surface },
+  name: { fontSize: theme.font.small, color: theme.color.textMuted },
+  heading: { fontSize: theme.font.title, color: theme.color.text, fontWeight: '600', marginTop: theme.space.md },
+  card: {
+    padding: theme.space.md,
+    borderRadius: theme.radius,
+    backgroundColor: theme.color.surface,
+    gap: theme.space.xs,
+  },
+  text: { fontSize: theme.font.body, color: theme.color.text, lineHeight: 28 },
+  label: { fontWeight: '600' },
+  small: { fontSize: theme.font.small, color: theme.color.text, lineHeight: 24 },
+  flagged: { backgroundColor: '#FDF0C8', borderRadius: 8, paddingHorizontal: 4 },
+  note: { fontSize: theme.font.small, color: theme.color.textMuted, lineHeight: 24 },
+  input: {
+    minHeight: theme.touch * 2,
+    borderWidth: 1,
+    borderColor: theme.color.border,
+    borderRadius: 12,
+    padding: theme.space.sm,
+    fontSize: theme.font.body,
+    color: theme.color.text,
+    textAlignVertical: 'top',
+  },
+  button: {
+    minHeight: theme.touch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius,
+    borderWidth: 2,
+    borderColor: theme.color.primary,
+    marginTop: theme.space.sm,
+  },
+  buttonText: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
+  danger: { borderColor: theme.color.danger },
+  dangerText: { color: theme.color.danger },
+});

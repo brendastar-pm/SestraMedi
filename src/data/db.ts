@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { deleteAllDocumentFiles } from '../features/documents/store';
 
 export const DB_NAME = 'sestramedi.db';
 const KEY_NAME = 'sestramedi.db.key';
@@ -51,6 +52,52 @@ const MIGRATIONS: string[] = [
      key TEXT PRIMARY KEY,
      value TEXT NOT NULL
    );`,
+  `ALTER TABLE documents ADD COLUMN name TEXT;
+   ALTER TABLE documents ADD COLUMN mime_type TEXT;
+   ALTER TABLE documents ADD COLUMN preview_path TEXT;
+   ALTER TABLE documents ADD COLUMN meta_json TEXT;`,
+  `CREATE TABLE IF NOT EXISTS therapy_items (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     document_id INTEGER REFERENCES documents(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,
+     name TEXT NOT NULL,
+     dose TEXT,
+     instructions TEXT NOT NULL DEFAULT '',
+     source_line TEXT,
+     start_date TEXT,
+     doctor TEXT,
+     institution TEXT,
+     diagnosis TEXT,
+     needs_review INTEGER NOT NULL DEFAULT 0,
+     edited INTEGER NOT NULL DEFAULT 0,
+     stopped INTEGER NOT NULL DEFAULT 0,
+     shift_minutes INTEGER NOT NULL DEFAULT 0,
+     weekday INTEGER,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   ALTER TABLE documents ADD COLUMN therapy_read INTEGER NOT NULL DEFAULT 0;`,
+  // Re-read therapy with the improved reader (lab results skipped). Only test data existed then.
+  `DELETE FROM therapy_items WHERE edited = 0;
+   UPDATE documents SET therapy_read = 0;`,
+  `CREATE TABLE IF NOT EXISTS questions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     auto_key TEXT UNIQUE,
+     text_sr TEXT NOT NULL,
+     text_en TEXT NOT NULL,
+     topic TEXT NOT NULL DEFAULT 'other',
+     subject TEXT,
+     source_type TEXT NOT NULL DEFAULT 'manual',
+     source_id INTEGER,
+     answered INTEGER NOT NULL DEFAULT 0,
+     answer TEXT,
+     answered_at TEXT,
+     deleted INTEGER NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   INSERT OR IGNORE INTO questions (auto_key, text_sr, text_en, topic, source_type, source_id)
+     SELECT 'doc-note:' || id, json_extract(meta_json, '$.question'), json_extract(meta_json, '$.question'),
+            'documents', 'document', id
+     FROM documents WHERE json_extract(meta_json, '$.question') <> '';`,
 ];
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
@@ -87,7 +134,8 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
 /** GDPR art. 17: erase everything this app stores on the device. */
 export async function deleteAllData(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(
-    'DELETE FROM messages; DELETE FROM consents; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
+    'DELETE FROM messages; DELETE FROM consents; DELETE FROM questions; DELETE FROM therapy_items; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
   );
-  // TODO(phase 1): also delete encrypted document files and cloud backup copies.
+  deleteAllDocumentFiles();
+  // TODO(phase 4): also delete cloud backup copies.
 }

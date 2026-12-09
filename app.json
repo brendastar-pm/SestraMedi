@@ -30,7 +30,15 @@
           "useSQLCipher": true
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SestraMedi koristi slike samo da pročita dokumente koje izaberete. Slike ostaju na telefonu.",
+          "cameraPermission": "SestraMedi koristi kameru da slikate medicinske dokumente. Slike ostaju na telefonu.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "sestramedi",
     "experiments": {
