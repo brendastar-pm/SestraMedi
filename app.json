@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "SestraMedi",
-    "slug": "sestramedi",
+    "slug": "amiva",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -58,6 +58,12 @@
     "scheme": "sestramedi",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "039a1861-cd19-4ccd-9206-5360a53b3ddb"
+      }
+    },
+    "owner": "anapegans-team"
   }
 }
