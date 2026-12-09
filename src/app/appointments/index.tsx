@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { ScreenTitle } from '../../components/ui/ScreenTitle';
 import { Label } from '../../components/ui/Label';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
@@ -166,6 +167,7 @@ export default function AppointmentsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <ScreenTitle title={t('section.appointments')} />
       <Pressable accessibilityRole="button" style={styles.button} onPress={() => router.push('/appointments/edit')}>
         <Text style={styles.buttonText}>+ {t('appt.add')}</Text>
       </Pressable>

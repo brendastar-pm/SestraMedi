@@ -75,7 +75,7 @@ export default function ScheduleScreen() {
   const step = mode === 'day' ? 1 : 7;
   const inThisWeek = weekOf(date).some((d) => isoDate(d) === isoDate(today));
   const big = mode === 'day' ? (isToday ? t('schedule.todayTitle') : dayTitle(date, lang).split(',')[0]) : weekTitle(date, lang);
-  const sub = mode === 'day' ? dayTitle(date, lang).replace(/^[^,]+, /, '').replace(/ \d{4}\.?$/, '') : null;
+  const sub = mode === 'day' ? (isToday ? dayTitle(date, lang) : dayTitle(date, lang).replace(/^[^,]+, /, '')).replace(/ \d{4}\.?$/, '') : null;
 
   async function toggleReminders() {
     if (reminders) {

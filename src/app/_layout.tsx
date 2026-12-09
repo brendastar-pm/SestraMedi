@@ -19,9 +19,31 @@ function MenuButton() {
       accessibilityRole="button"
       accessibilityLabel={t('menu')}
       onPress={() => router.push('/menu')}
-      style={{ minWidth: theme.touchMin, minHeight: theme.touchMin, justifyContent: 'center', alignItems: 'center' }}
+      style={{
+        width: theme.touchMin,
+        height: theme.touchMin,
+        borderRadius: theme.touchMin / 2,
+        backgroundColor: theme.color.background,
+        justifyContent: 'center',
+        alignItems: 'center',
+      }}
     >
-      <Icon name="menu" size={26} />
+      <Icon name="menu" />
+    </Pressable>
+  );
+}
+
+/** Top-level screens: "‹ Razgovor" goes back to the chat. */
+function BackToChat() {
+  const { t } = useI18n();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => router.dismissTo('/')}
+      style={{ minHeight: theme.touchMin, flexDirection: 'row', alignItems: 'center', gap: 2, paddingRight: 8 }}
+    >
+      <Icon name="back" color={theme.color.primary} />
+      <Text style={{ fontSize: 17, fontWeight: '800', color: theme.color.primary }}>{t('nav.toChat')}</Text>
     </Pressable>
   );
 }
@@ -56,7 +78,7 @@ function MilaTitle() {
 function ChatHeaderRight() {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <AmivaMark size={30} />
+      <AmivaMark size={28} />
       <MenuButton />
     </View>
   );
@@ -94,6 +116,22 @@ function Reminders() {
   return null;
 }
 
+/** A screen opened from the menu: the title is big in the screen itself, the header has "‹ Razgovor" and the menu. */
+function top(title: string) {
+  return {
+    title,
+    headerTitle: () => null,
+    headerBackVisible: false,
+    headerLeft: () => <BackToChat />,
+    headerRight: () => <MenuButton />,
+  };
+}
+
+/** A screen inside a section: the usual back arrow, its title, and the menu. */
+function inner(title: string) {
+  return { title, headerRight: () => <MenuButton /> };
+}
+
 function AppStack() {
   const { t } = useI18n();
   return (
@@ -111,19 +149,20 @@ function AppStack() {
         options={{ title: t('appName'), headerTitle: () => <MilaTitle />, headerRight: () => <ChatHeaderRight /> }}
       />
       <Stack.Screen name="menu" options={{ title: t('menu'), presentation: 'modal' }} />
-      <Stack.Screen name="privacy" options={{ title: t('section.privacy') }} />
-      <Stack.Screen name="language" options={{ title: t('section.language') }} />
-      <Stack.Screen name="documents" options={{ title: t('docs.title') }} />
-      <Stack.Screen name="document/[id]" options={{ title: t('document.title') }} />
-      <Stack.Screen name="viewer/[id]" options={{ title: t('document.title') }} />
-      <Stack.Screen name="therapy/index" options={{ title: t('section.medications') }} />
-      <Stack.Screen name="therapy/[id]" options={{ title: t('section.medications') }} />
-      <Stack.Screen name="schedule" options={{ title: t('section.schedule') }} />
-      <Stack.Screen name="reports" options={{ title: t('section.reports') }} />
-      <Stack.Screen name="questions" options={{ title: t('section.questions') }} />
-      <Stack.Screen name="appointments/index" options={{ title: t('section.appointments') }} />
-      <Stack.Screen name="appointments/[id]" options={{ title: t('visit.title') }} />
-      <Stack.Screen name="appointments/edit" options={{ title: t('appt.add') }} />
+      <Stack.Screen name="schedule" options={top(t('section.schedule'))} />
+      <Stack.Screen name="appointments/index" options={top(t('section.appointments'))} />
+      <Stack.Screen name="therapy/index" options={top(t('section.medications'))} />
+      <Stack.Screen name="documents" options={top(t('section.documents'))} />
+      <Stack.Screen name="reports" options={top(t('section.reports'))} />
+      <Stack.Screen name="questions" options={top(t('section.questions'))} />
+      <Stack.Screen name="settings" options={top(t('section.settings'))} />
+      <Stack.Screen name="privacy" options={inner(t('section.privacy'))} />
+      <Stack.Screen name="language" options={inner(t('section.language'))} />
+      <Stack.Screen name="document/[id]" options={inner(t('document.title'))} />
+      <Stack.Screen name="viewer/[id]" options={inner(t('document.title'))} />
+      <Stack.Screen name="therapy/[id]" options={inner(t('section.medications'))} />
+      <Stack.Screen name="appointments/[id]" options={inner(t('visit.title'))} />
+      <Stack.Screen name="appointments/edit" options={inner(t('appt.add'))} />
     </Stack>
   );
 }

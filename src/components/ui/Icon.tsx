@@ -132,6 +132,12 @@ const ICONS = {
   record: <Circle cx="12" cy="12" r="6" fill="currentColor" />,
   folder: <Path d="M3 6h6l2 2h10v11H3z" />,
   cloud: <Path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1 0 9z" />,
+  gear: (
+    <>
+      <Circle cx="12" cy="12" r="3" />
+      <Path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
+    </>
+  ),
   close: <Path d="M6 6l12 12M18 6L6 18" />,
 } as const;
 

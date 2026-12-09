@@ -1,4 +1,5 @@
 import { useFocusEffect } from 'expo-router';
+import { ScreenTitle } from '../components/ui/ScreenTitle';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -68,6 +69,7 @@ export default function QuestionsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <ScreenTitle title={t('section.questions')} />
       <Text style={styles.note}>{t('questions.note')}</Text>
 
       <View style={styles.addRow}>

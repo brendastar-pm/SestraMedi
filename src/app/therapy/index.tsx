@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { ScreenTitle } from '../../components/ui/ScreenTitle';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -58,6 +59,7 @@ export default function TherapyScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <ScreenTitle title={t('section.medications')} />
       <Text style={styles.note}>{t('therapy.note')}</Text>
       {items.length === 0 ? <Text style={styles.empty}>{t('therapy.empty')}</Text> : null}
 

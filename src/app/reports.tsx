@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { ScreenTitle } from '../components/ui/ScreenTitle';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -68,6 +69,7 @@ export default function ReportsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
+      <ScreenTitle title={t('section.reports')} />
       <Text style={styles.note}>{t('reports.note')}</Text>
       {rows.length === 0 ? <Text style={styles.empty}>{t('reports.empty')}</Text> : null}
 

@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
 import { AttachSheet } from '../components/AttachSheet';
 import { Button } from '../components/ui/Button';
+import { ScreenTitle } from '../components/ui/ScreenTitle';
 import { Icon } from '../components/ui/Icon';
 import { Text, TextInput } from '../components/ui/Text';
 import { matchesFilter, matchesSearch, type DocFilter } from '../features/documents/filter';
@@ -19,6 +20,10 @@ const FILTERS: { value: DocFilter; label: 'docs.all' | 'docs.reports' | 'docs.re
   { value: 'referrals', label: 'docs.referrals' },
   { value: 'prescriptions', label: 'docs.prescriptions' },
 ];
+
+function capitalize(s: string): string {
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
 
 /** "Papiri": every document on this phone, newest first; search, filters, one button to add. */
 export default function DocumentsScreen() {
@@ -69,6 +74,7 @@ export default function DocumentsScreen() {
         keyExtractor={(d) => String(d.id)}
         ListHeaderComponent={
           <View style={styles.header}>
+            <ScreenTitle title={t('section.documents')} />
             <View style={styles.search}>
               <Icon name="search" color={theme.color.textMuted} />
               <TextInput
@@ -124,7 +130,7 @@ export default function DocumentsScreen() {
             )}
             <View style={styles.body}>
               <Text style={styles.title} numberOfLines={1}>
-                {kindLabel(item.parsed.kind, lang)}
+                {capitalize(kindLabel(item.parsed.kind, lang))}
               </Text>
               <Text style={styles.meta} numberOfLines={2}>
                 {[item.parsed.doctor, item.parsed.date].filter(Boolean).join(' · ') || item.name}
