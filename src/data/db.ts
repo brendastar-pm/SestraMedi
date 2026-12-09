@@ -2,6 +2,7 @@ import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { deleteAllDocumentFiles } from '../features/documents/store';
+import { deleteAllRecordings } from '../features/questions/recordings';
 
 export const DB_NAME = 'sestramedi.db';
 const KEY_NAME = 'sestramedi.db.key';
@@ -98,6 +99,34 @@ const MIGRATIONS: string[] = [
      SELECT 'doc-note:' || id, json_extract(meta_json, '$.question'), json_extract(meta_json, '$.question'),
             'documents', 'document', id
      FROM documents WHERE json_extract(meta_json, '$.question') <> '';`,
+  // Appointments (from a referral, typed on the page, or confirmed in the chat) and the
+  // validity of a referral when the user corrects it.
+  `CREATE TABLE IF NOT EXISTS appointments (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     auto_key TEXT UNIQUE,
+     date TEXT NOT NULL,
+     time TEXT,
+     specialty TEXT,
+     doctor TEXT,
+     institution TEXT,
+     address TEXT,
+     note TEXT,
+     source_type TEXT NOT NULL DEFAULT 'manual',
+     source_id INTEGER,
+     deleted INTEGER NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE IF NOT EXISTS referral_edits (
+     document_id INTEGER PRIMARY KEY,
+     valid_until TEXT NOT NULL
+   );`,
+  // Questions for a visit: the specialist they are for, the appointment they are attached to
+  // (0 = not shown on any appointment by itself) and a recorded answer.
+  `ALTER TABLE questions ADD COLUMN specialty TEXT;
+   ALTER TABLE questions ADD COLUMN doctor TEXT;
+   ALTER TABLE questions ADD COLUMN appointment_id INTEGER;
+   ALTER TABLE questions ADD COLUMN audio_path TEXT;
+   ALTER TABLE questions ADD COLUMN audio_seconds INTEGER;`,
 ];
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
@@ -134,8 +163,9 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
 /** GDPR art. 17: erase everything this app stores on the device. */
 export async function deleteAllData(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(
-    'DELETE FROM messages; DELETE FROM consents; DELETE FROM questions; DELETE FROM therapy_items; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
+    'DELETE FROM messages; DELETE FROM consents; DELETE FROM questions; DELETE FROM appointments; DELETE FROM referral_edits; DELETE FROM therapy_items; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
   );
   deleteAllDocumentFiles();
+  deleteAllRecordings();
   // TODO(phase 4): also delete cloud backup copies.
 }

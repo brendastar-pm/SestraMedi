@@ -6,7 +6,7 @@
  * Pure module: no React/Expo imports, tested in tests/questions.test.ts.
  */
 
-export type Topic = 'therapy' | 'results' | 'schedule' | 'documents' | 'other';
+export type Topic = 'therapy' | 'results' | 'schedule' | 'appointments' | 'documents' | 'other';
 
 export interface ProposedQuestion {
   /** Stable key, so a question is proposed once and stays answered once answered. */
@@ -44,7 +44,23 @@ function fold(text: string): string {
   return text.toLowerCase().replace(/đ/g, 'dj').normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
-export function proposeQuestions(therapy: TherapyFacts[], results: ResultFacts[]): ProposedQuestion[] {
+export interface ReferralFacts {
+  documentId: number;
+  /** "kardiologa" / "cardiologist"; empty when the specialty was not read. */
+  forSr: string;
+  forEn: string;
+  /** dd.mm.yyyy */
+  validUntil: string;
+  /** Days left; the question is proposed from 14 days before the end. */
+  daysLeft: number;
+  hasAppointment: boolean;
+}
+
+export function proposeQuestions(
+  therapy: TherapyFacts[],
+  results: ResultFacts[],
+  referrals: ReferralFacts[] = [],
+): ProposedQuestion[] {
   const out: ProposedQuestion[] = [];
   const meds = therapy.filter((t) => t.kind === 'medication' && t.active);
 
@@ -122,6 +138,26 @@ export function proposeQuestions(therapy: TherapyFacts[], results: ResultFacts[]
       });
     }
   }
+  // Logistics only: a referral close to its end without a scheduled appointment.
+  for (const r of referrals) {
+    if (r.hasAppointment || r.daysLeft > 14 || r.daysLeft < -30) continue;
+    const ends = r.validUntil.slice(0, 6);
+    const forSr = r.forSr ? ` za ${r.forSr}` : '';
+    const forEn = r.forEn ? ` for the ${r.forEn}` : '';
+    out.push({
+      autoKey: `referral:${r.documentId}:expiry:${r.validUntil}`,
+      topic: 'appointments',
+      sr:
+        r.daysLeft < 0
+          ? `Uput${forSr} je istekao ${ends} Treba li mi novi uput od izabranog lekara?`
+          : `Uput${forSr} ističe ${ends} Treba li mi novi uput od izabranog lekara?`,
+      en:
+        r.daysLeft < 0
+          ? `The referral${forEn} expired on ${r.validUntil}. Do I need a new one from my GP?`
+          : `The referral${forEn} expires on ${r.validUntil}. Do I need a new one from my GP?`,
+      source: { type: 'document', id: r.documentId },
+    });
+  }
   return out;
 }
 
@@ -150,4 +186,45 @@ export function filterQuestions<T extends QuestionLike>(questions: T[], f: Quest
     .sort((a, b) =>
       f.order === 'newest' ? b.createdAt.localeCompare(a.createdAt) : a.createdAt.localeCompare(b.createdAt),
     );
+}
+
+// ---------- Questions for one visit ----------
+
+export interface VisitQuestion {
+  answered: boolean;
+  specialty: string | null;
+  doctor: string | null;
+  /** null: matched by specialty or doctor; 0: never matched by itself; > 0: attached to that appointment. */
+  appointmentId: number | null;
+}
+
+export interface Visit {
+  id: number;
+  specialty: string | null;
+  doctor: string | null;
+}
+
+/** "prim. dr Jelena Marković" and "dr Jelena Markovic" are the same doctor. */
+export function sameDoctor(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const key = (s: string) =>
+    fold(s)
+      .replace(/\b(prim|doc|prof|ass?|mr|sci|med|spec|dr)\b\.?/g, ' ')
+      .replace(/[^a-z ]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 1)
+      .join(' ');
+  return key(a) !== '' && key(a) === key(b);
+}
+
+/** Does the question belong to this appointment? Attached to it, or for its specialty or doctor. */
+export function isForVisit(q: VisitQuestion, v: Visit): boolean {
+  if (q.appointmentId !== null) return q.appointmentId === v.id;
+  if (v.specialty && q.specialty === v.specialty) return true;
+  return sameDoctor(q.doctor, v.doctor);
+}
+
+/** Open questions for the visit; with answered ones when `withAnswered`. */
+export function questionsForVisit<T extends VisitQuestion>(questions: T[], v: Visit, withAnswered = false): T[] {
+  return questions.filter((q) => (withAnswered || !q.answered) && isForVisit(q, v));
 }

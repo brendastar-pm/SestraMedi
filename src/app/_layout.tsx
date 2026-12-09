@@ -1,9 +1,12 @@
 import { Stack, router } from 'expo-router';
-import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, Text } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
+import { useEffect } from 'react';
+import { AppState, Pressable, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DB_NAME, initDatabase } from '../data/db';
+import { rescheduleReminders } from '../features/therapy/notify';
 import { I18nProvider, useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
 
@@ -19,6 +22,38 @@ function MenuButton() {
       <Text style={{ fontSize: 30, color: theme.color.onPrimary }}>☰</Text>
     </Pressable>
   );
+}
+
+// A reminder that arrives while the app is open is still shown and heard.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+/** Keeps therapy reminders up to date, and opens the schedule at the time a reminder was for. */
+function Reminders() {
+  const db = useSQLiteContext();
+  const { lang } = useI18n();
+  const last = Notifications.useLastNotificationResponse();
+
+  useEffect(() => {
+    rescheduleReminders(db, lang);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') rescheduleReminders(db, lang);
+    });
+    return () => sub.remove();
+  }, [db, lang]);
+
+  useEffect(() => {
+    const data = last?.notification.request.content.data as { kind?: string; date?: string; time?: string } | undefined;
+    if (data?.kind === 'therapy' && data.date)
+      router.push({ pathname: '/schedule', params: { date: data.date, time: data.time ?? '' } });
+  }, [last]);
+  return null;
 }
 
 function AppStack() {
@@ -44,6 +79,9 @@ function AppStack() {
       <Stack.Screen name="schedule" options={{ title: t('section.schedule') }} />
       <Stack.Screen name="reports" options={{ title: t('section.reports') }} />
       <Stack.Screen name="questions" options={{ title: t('section.questions') }} />
+      <Stack.Screen name="appointments/index" options={{ title: t('section.appointments') }} />
+      <Stack.Screen name="appointments/[id]" options={{ title: t('visit.title') }} />
+      <Stack.Screen name="appointments/edit" options={{ title: t('appt.add') }} />
     </Stack>
   );
 }
@@ -55,6 +93,7 @@ export default function RootLayout() {
         <I18nProvider>
           <StatusBar style="light" />
           <AppStack />
+          <Reminders />
         </I18nProvider>
       </SQLiteProvider>
     </SafeAreaProvider>

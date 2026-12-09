@@ -17,7 +17,11 @@ import { AttachSheet } from '../components/AttachSheet';
 import { documentSummary } from '../features/documents/parse';
 import { isReadable, type StoredDocument } from '../features/documents/store';
 import { progressLabel, useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
+import { useSQLiteContext } from 'expo-sqlite';
+import { parseAppointmentMessage, specialtyByKey, type AppointmentDraft } from '../features/appointments/parse';
+import { addAppointment } from '../features/appointments/store';
 import { respond } from '../features/nurse/respond';
+import { classify } from '../features/nurse/safety';
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
 
@@ -27,10 +31,13 @@ interface Message {
   body: string;
   /** A document the user attached: tapping the bubble opens it. */
   doc?: { id: number; preview: string | null };
+  /** An appointment read from the user's message, saved only after "Upiši". */
+  appointment?: { draft: AppointmentDraft; state: 'ask' | 'saved' | 'declined' };
 }
 
 /** Main screen: a chat with the nurse. Reminders will arrive here as cards (phase 2). */
 export default function ChatScreen() {
+  const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState('');
@@ -38,9 +45,7 @@ export default function ChatScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const { upload, busy, progress } = useDocumentUpload();
   // TODO(phase 1): load and save messages in the encrypted database.
-  const [messages, setMessages] = useState<Message[]>([
-    { id: 'greeting', author: 'nurse', body: t('nurseGreeting') },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([{ id: 'greeting', author: 'nurse', body: t('nurseGreeting') }]);
 
   async function send() {
     const text = draft.trim();
@@ -48,9 +53,35 @@ export default function ChatScreen() {
     setDraft('');
     const now = Date.now();
     setMessages((m) => [...m, { id: `u${now}`, author: 'user', body: text }]);
+    // An emergency or a medical question is always answered first by the scope guard.
+    const draftAppt = classify(text) === 'allowed' ? parseAppointmentMessage(text, new Date()) : undefined;
+    if (draftAppt) {
+      setMessages((m) => [
+        ...m,
+        { id: `n${now}`, author: 'nurse', body: t('appt.chatAsk'), appointment: { draft: draftAppt, state: 'ask' } },
+      ]);
+      return;
+    }
     // TODO(phase 2): contacts come from the patient's profile.
     const reply = await respond(text, { lang, contacts: [], fallback: t('aiNotConnected') });
     setMessages((m) => [...m, { id: `n${now}`, author: 'nurse', body: reply }]);
+  }
+
+  function setApptState(id: string, state: 'saved' | 'declined') {
+    setMessages((m) =>
+      m.map((x) => (x.id === id && x.appointment ? { ...x, appointment: { ...x.appointment, state } } : x)),
+    );
+  }
+
+  function describe(a: AppointmentDraft): string {
+    const s = specialtyByKey(a.specialty);
+    return [
+      `📅 ${a.date}.${a.time ? ` ${t('appt.at')} ${a.time}` : ''}`,
+      [a.doctor, s ? (lang === 'sr' ? s.sr : s.en) : null].filter(Boolean).join(', '),
+      a.institution ?? '',
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 
   async function attach(source: UploadSource) {
@@ -95,6 +126,57 @@ export default function ChatScreen() {
                 {preview ? <Image source={{ uri: preview }} style={styles.thumb} resizeMode="cover" /> : null}
                 <Text style={styles.bubbleText}>{item.body}</Text>
               </Pressable>
+            );
+          }
+          if (item.appointment) {
+            const { draft: a, state } = item.appointment;
+            return (
+              <View style={[bubbleStyle, styles.card]}>
+                <Text style={styles.bubbleText}>{item.body}</Text>
+                <Text style={[styles.bubbleText, styles.bold]}>{describe(a)}</Text>
+                {state === 'ask' ? (
+                  <View style={styles.cardRow}>
+                    <Pressable
+                      accessibilityRole="button"
+                      style={[styles.cardButton, styles.primary]}
+                      onPress={async () => {
+                        await addAppointment(db, a, 'chat');
+                        setApptState(item.id, 'saved');
+                      }}
+                    >
+                      <Text style={[styles.cardButtonText, { color: theme.color.onPrimary }]}>{t('appt.chatYes')}</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      style={styles.cardButton}
+                      onPress={() => {
+                        setApptState(item.id, 'declined');
+                        router.push({
+                          pathname: '/appointments/edit',
+                          params: { source: 'chat', ...a } as Record<string, string>,
+                        });
+                      }}
+                    >
+                      <Text style={styles.cardButtonText}>{t('appt.chatEdit')}</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      style={styles.cardButton}
+                      onPress={() => setApptState(item.id, 'declined')}
+                    >
+                      <Text style={styles.cardButtonText}>{t('appt.chatNo')}</Text>
+                    </Pressable>
+                  </View>
+                ) : state === 'saved' ? (
+                  <Pressable
+                    accessibilityRole="link"
+                    style={styles.cardLink}
+                    onPress={() => router.push('/appointments')}
+                  >
+                    <Text style={[styles.bubbleText, styles.linkText]}>✓ {t('appt.chatSaved')} ›</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             );
           }
           return (
@@ -155,6 +237,20 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
   thumb: { width: 200, height: 150, borderRadius: theme.radius / 2, marginBottom: theme.space.sm },
   bubbleText: { fontSize: theme.font.body, color: theme.color.text, lineHeight: 28 },
+  card: { gap: theme.space.sm, maxWidth: '92%' },
+  bold: { fontWeight: '700' },
+  cardRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm },
+  cardButton: {
+    minHeight: theme.touch,
+    paddingHorizontal: theme.space.md,
+    borderRadius: theme.radius,
+    borderWidth: 2,
+    borderColor: theme.color.primary,
+    justifyContent: 'center',
+  },
+  cardButtonText: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
+  cardLink: { minHeight: theme.touch, justifyContent: 'center' },
+  linkText: { color: theme.color.primary, fontWeight: '600' },
   composer: {
     flexDirection: 'row',
     alignItems: 'center',

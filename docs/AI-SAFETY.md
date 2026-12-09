@@ -22,3 +22,8 @@ grafikone ni slike: to je tumačenje i radi ga lekar.
 Na stranici Nalazi istaknute su samo vrednosti koje je sam nalaz označio (H, L, ↑, ↓, *). Aplikacija nema svoje
 referentne tabele, ne poredi sama i ne kaže da li je promena kroz vreme dobra ili loša; grafikon samo crta prepisane brojeve.
 Pitanja za lekara aplikacija samo predlaže (kad nešto ne piše u dokumentu) i nikad na njih ne odgovara.
+
+Termini i uputi su samo logistika: datumi, rok važenja, ustanova. Termin iz razgovora se upisuje tek kad ga korisnik potvrdi.
+Hitna stanja i medicinska pitanja se proveravaju pre prepoznavanja termina. Adresa se nikad ne izmišlja.
+
+Odgovore lekara (beleške i snimke) aplikacija samo čuva; ne tumači ih, ne pretvara u tekst i ne menja terapiju na osnovu njih.

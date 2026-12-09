@@ -123,3 +123,63 @@ test('grouping by day: daily items every day, weekly items on their day', () => 
     [['Concor'], ['Concor'], ['Concor', 'Metotreksat'], ['Concor'], ['Concor'], ['Concor'], ['Concor']],
   );
 });
+
+test('a referral close to its end without an appointment: a logistics question', () => {
+  const r = {
+    documentId: 7,
+    forSr: 'kardiologa',
+    forEn: 'cardiologist',
+    validUntil: '20.12.2026',
+    hasAppointment: false,
+  };
+  const q = proposeQuestions(
+    [],
+    [],
+    [
+      { ...r, daysLeft: 11 },
+      { ...r, documentId: 8, daysLeft: 40 },
+      { ...r, documentId: 9, daysLeft: 3, hasAppointment: true },
+    ],
+  );
+  assert.equal(q.length, 1);
+  assert.equal(q[0].sr, 'Uput za kardiologa ističe 20.12. Treba li mi novi uput od izabranog lekara?');
+  assert.equal(q[0].topic, 'appointments');
+});
+
+test('questions for a visit: attached, same specialty or same doctor', async () => {
+  const { questionsForVisit, sameDoctor } = await import('../src/features/questions/auto.ts');
+  const q = (
+    id: number,
+    specialty: string | null,
+    doctor: string | null,
+    appointmentId: number | null,
+    answered = false,
+  ) => ({
+    id,
+    specialty,
+    doctor,
+    appointmentId,
+    answered,
+  });
+  const visit = { id: 5, specialty: 'cardiology', doctor: 'dr Jelena Markovic' };
+  const all = [
+    q(1, 'cardiology', null, null),
+    q(2, 'pulmonology', 'prim. dr Jelena Marković', null),
+    q(3, 'pulmonology', null, 5),
+    q(4, 'cardiology', null, 0),
+    q(5, 'cardiology', null, 9),
+    q(6, 'cardiology', null, null, true),
+    q(7, null, null, null),
+  ];
+  assert.deepEqual(
+    questionsForVisit(all, visit).map((x) => x.id),
+    [1, 2, 3],
+  );
+  assert.deepEqual(
+    questionsForVisit(all, visit, true).map((x) => x.id),
+    [1, 2, 3, 6],
+  );
+  assert.equal(sameDoctor('Prim. dr Petar Petrović', 'dr Petar Petrovic'), true);
+  assert.equal(sameDoctor('dr Petar Petrović', 'dr Ana Petrović'), false);
+  assert.equal(sameDoctor('dr', 'dr'), false);
+});
