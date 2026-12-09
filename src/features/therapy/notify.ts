@@ -1,4 +1,8 @@
 import * as Notifications from 'expo-notifications';
+import {
+  AndroidImportance,
+  AndroidNotificationVisibility,
+} from 'expo-notifications/build/NotificationChannelManager.types';
 import { Platform } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { getSetting, setSetting } from '../../data/db';
@@ -23,9 +27,9 @@ async function ensureChannel(lang: 'sr' | 'en'): Promise<void> {
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: lang === 'sr' ? 'Terapija' : 'Therapy',
     description: lang === 'sr' ? 'Podsetnik 10 minuta pre terapije' : 'Reminder 10 minutes before therapy',
-    importance: Notifications.AndroidImportance.MAX,
+    importance: AndroidImportance.MAX,
     vibrationPattern: [0, 400, 200, 400],
-    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+    lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
     bypassDnd: false,
   });
 }

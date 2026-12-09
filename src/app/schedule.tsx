@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Chips } from '../components/Chips';
 import { specialtyByKey } from '../features/appointments/parse';
@@ -31,14 +31,16 @@ export default function ScheduleScreen() {
   const [reminders, setReminders] = useState<boolean | null>(null);
   const [reminderNote, setReminderNote] = useState<string | null>(null);
 
-  // Opened from a reminder: show that day.
-  useEffect(() => {
+  // Opened from a reminder: show that day (adjusted while rendering, not in an effect).
+  const [shownParam, setShownParam] = useState(params.date);
+  if (params.date !== shownParam) {
+    setShownParam(params.date);
     const d = fromParam(params.date);
     if (d) {
       setDate(d);
       setMode('day');
     }
-  }, [params.date]);
+  }
 
   useFocusEffect(
     useCallback(() => {
