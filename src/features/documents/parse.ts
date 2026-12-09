@@ -5,7 +5,8 @@
  *
  * Pure module: no React/Expo imports, tested in tests/parse.test.ts.
  */
-import { extractMeasurements, findConclusion, isMostlyGraphic, type Measurement } from './measurements.ts';
+import { findConclusion, isMostlyGraphic } from './measurements.ts';
+import { formatResultValue, resultValues, type ResultValue } from '../reports/labs.ts';
 
 export type DocKind =
   | 'specialist_report'
@@ -33,7 +34,7 @@ export interface Medicine {
 export interface ParsedDocument {
   kind: DocKind;
   /** Values copied as printed (EKG, spirometry, blood pressure…), never judged. */
-  measurements: Measurement[];
+  measurements: ResultValue[];
   /** The doctor's conclusion, verbatim. */
   conclusion?: string;
   /** Mostly a picture (EKG trace, graph): saved and labelled, not read. */
@@ -136,9 +137,7 @@ export function findMedicines(text: string): Medicine[] {
     if (nameWords.length === 0) continue;
     // Two words when the first is capitalized: "Aspirin protect", "Concor Cor".
     const name =
-      nameWords.length === 2 && /^[\p{Lu}]/u.test(nameWords[0])
-        ? nameWords.join(' ')
-        : nameWords[nameWords.length - 1];
+      nameWords.length === 2 && /^[\p{Lu}]/u.test(nameWords[0]) ? nameWords.join(' ') : nameWords[nameWords.length - 1];
     if (!/^[\p{Lu}]/u.test(name) && name.length < 4) continue;
     part = part.slice(dose.index + dose[0].length);
     const schedule = (part.match(SCHEDULE_RE) ?? []).map((s) => s.replace(/\s?×\s?/, 'x').trim());
@@ -165,7 +164,7 @@ export function parseDocument(text: string): ParsedDocument {
   const kind = detectKind(text);
   return {
     kind,
-    measurements: extractMeasurements(text),
+    measurements: resultValues(text),
     ...(conclusion ? { conclusion } : {}),
     graphic: GRAPHIC_KINDS.includes(kind) && isMostlyGraphic(text),
     ...(date ? { date } : {}),
@@ -210,10 +209,6 @@ const KIND_LABEL: Record<Lang, Record<DocKind, string>> = {
 
 export function kindLabel(kind: DocKind, lang: Lang): string {
   return KIND_LABEL[lang][kind];
-}
-
-export function formatMeasurement(m: Measurement): string {
-  return `${m.label} ${m.value}${m.unit ? ` ${m.unit}` : ''}`;
 }
 
 export function formatMedicine(m: Medicine): string {
@@ -266,7 +261,11 @@ export function documentSummary(
   }
   if (doc.measurements.length) {
     lines.push(`• ${sr ? 'Pročitane vrednosti' : 'Values read'}:`);
-    for (const m of doc.measurements) lines.push(`   – ${formatMeasurement(m)}`);
+    for (const m of doc.measurements.slice(0, 10)) {
+      const marked = m.flag ? (sr ? ' – označeno na nalazu' : ' – marked on the report') : '';
+      lines.push(`   – ${formatResultValue(m, 'ref.')}${marked}`);
+    }
+    if (doc.measurements.length > 10) lines.push(`   … (${doc.measurements.length - 10})`);
   }
   if (doc.conclusion) lines.push(`• ${sr ? 'Zaključak lekara' : "Doctor's conclusion"}: „${doc.conclusion}“`);
   if (doc.measurements.length || doc.conclusion) {

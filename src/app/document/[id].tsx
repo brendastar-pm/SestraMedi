@@ -3,14 +3,10 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { formatMeasurement, formatMedicine, kindLabel } from '../../features/documents/parse';
-import {
-  deleteDocument,
-  documentPages,
-  getDocument,
-  setDocumentQuestion,
-  type StoredDocument,
-} from '../../features/documents/store';
+import { formatMedicine, kindLabel } from '../../features/documents/parse';
+import { findTakenDate, formatResultValue, isResult, resultValues } from '../../features/reports/labs';
+import { deleteDocument, documentPages, getDocument, type StoredDocument } from '../../features/documents/store';
+import { getDocumentNote, setDocumentNote } from '../../features/questions/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
 import { theme } from '../../theme';
@@ -25,10 +21,11 @@ export default function DocumentScreen() {
   const [savedQuestion, setSavedQuestion] = useState('');
 
   useEffect(() => {
-    getDocument(db, Number(id)).then((d) => {
+    getDocument(db, Number(id)).then(async (d) => {
+      const note = d ? await getDocumentNote(db, d.id) : '';
       setDoc(d);
-      setQuestion(d?.question ?? '');
-      setSavedQuestion(d?.question ?? '');
+      setQuestion(note);
+      setSavedQuestion(note);
     });
   }, [db, id]);
 
@@ -36,13 +33,15 @@ export default function DocumentScreen() {
   useEffect(() => {
     if (!doc || question.trim() === savedQuestion) return;
     const timer = setTimeout(() => {
-      setDocumentQuestion(db, doc.id, question.trim()).then(() => setSavedQuestion(question.trim()));
+      setDocumentNote(db, doc.id, question.trim()).then(() => setSavedQuestion(question.trim()));
     }, 600);
     return () => clearTimeout(timer);
   }, [db, doc, question, savedQuestion]);
 
   if (!doc) return <Stack.Screen options={{ title: t('document.title') }} />;
 
+  const values = resultValues(doc.text);
+  const taken = isResult(doc.parsed.kind) ? findTakenDate(doc.text) : undefined;
   const fields: [StringKey, string | undefined][] = [
     ['field.kind', kindLabel(doc.parsed.kind, lang)],
     ['field.date', doc.parsed.date],
@@ -109,18 +108,31 @@ export default function DocumentScreen() {
         ) : null}
       </View>
 
-      {doc.parsed.measurements.length || doc.parsed.conclusion ? (
+      {values.length || doc.parsed.conclusion ? (
         <>
           <Text style={styles.heading}>{t('document.values')}</Text>
           <View style={styles.card}>
-            {doc.parsed.measurements.map((m) => (
-              <Text key={m.label} style={styles.text}>
-                • {formatMeasurement(m)}
+            {taken ? (
+              <Text style={styles.text}>
+                <Text style={styles.label}>{t('field.date')}: </Text>
+                {taken.date}. ({t(taken.source === 'taken' ? 'reports.taken' : 'reports.issued')})
+              </Text>
+            ) : null}
+            {values.map((v) => (
+              <Text key={v.label} style={[styles.text, v.flag ? styles.flagged : null]}>
+                • {formatResultValue(v, t('reports.ref'))}
+                {v.flag ? `  — ${t('reports.flagged').toLowerCase()}` : ''}
               </Text>
             ))}
             {doc.parsed.conclusion ? (
               <Text style={styles.text}>
                 <Text style={styles.label}>{t('document.conclusion')}: </Text>„{doc.parsed.conclusion}“
+              </Text>
+            ) : null}
+            {isResult(doc.parsed.kind) && doc.parsed.doctor ? (
+              <Text style={styles.text}>
+                <Text style={styles.label}>{t('reports.readBy')}: </Text>
+                {doc.parsed.doctor}
               </Text>
             ) : null}
             <Text style={styles.note}>{t('document.valuesNote')}</Text>
@@ -175,6 +187,7 @@ const styles = StyleSheet.create({
   text: { fontSize: theme.font.body, color: theme.color.text, lineHeight: 28 },
   label: { fontWeight: '600' },
   small: { fontSize: theme.font.small, color: theme.color.text, lineHeight: 24 },
+  flagged: { backgroundColor: '#FDF0C8', borderRadius: 8, paddingHorizontal: 4 },
   note: { fontSize: theme.font.small, color: theme.color.textMuted, lineHeight: 24 },
   input: {
     minHeight: theme.touch * 2,

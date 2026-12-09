@@ -4,9 +4,7 @@ import assert from 'node:assert/strict';
 import { redact } from '../src/features/privacy/redact.ts';
 
 test('removes JMBG, LBO, phone and email', () => {
-  const r = redact(
-    'Pacijent JMBG 0101950715123, LBO 12345678901, tel. 064 123 4567, mail milena@example.com',
-  );
+  const r = redact('Pacijent JMBG 0101950715123, LBO 12345678901, tel. 064 123 4567, mail milena@example.com');
   assert.equal(r.text, 'Pacijent JMBG [JMBG], LBO [LBO], tel. [TELEFON], mail [EMAIL]');
   assert.deepEqual(r.counts, { JMBG: 1, LBO: 1, TELEFON: 1, EMAIL: 1, IME: 0 });
 });

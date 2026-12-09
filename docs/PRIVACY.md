@@ -11,6 +11,7 @@ Osnov obrade je izričita saglasnost, posebno za svaku svrhu. Sve je isključeno
 | Izvoz (PDF + JSON/ZIP sa originalima) | 20 | | 1 |
 | Čuvanje dokumenata samo uz saglasnost za zdravstvene podatke; brisanje pojedinačnog dokumenta | 7, 9, 17 | `features/documents` | 1 |
 | Stavke terapije čuvaju se u šifrovanoj bazi; brišu se zajedno sa dokumentom iz kog su pročitane i pri brisanju svih podataka | 5, 17 | `features/therapy`, `data/db.ts` | 1 |
+| Pitanja za lekara i odgovori čuvaju se u šifrovanoj bazi; brišu se sa dokumentom iz kog su nastala i pri brisanju svih podataka | 5, 17 | `features/questions` | 1 |
 | Ispravka pogrešno pročitanih podataka | 16 | | 1 |
 | Rok čuvanja i automatsko brisanje | 5(1)(e) | | 2 |
 | Dnevnik slanja van telefona | 5(2), 15 | tabela `disclosure_log` | 3 |

@@ -18,3 +18,7 @@ a `NURSE_SYSTEM_PROMPT_SR` u `prompt.ts` ponavlja ista pravila cloud modelu.
 Vrednosti iz nalaza (EKG, spirometrija, pritisak…) i zaključak lekara aplikacija samo prepisuje kako su odštampani.
 Ne poredi ih sa referentnim vrednostima, ne označava ih kao normalne ili odstupajuće i ne analizira krive,
 grafikone ni slike: to je tumačenje i radi ga lekar.
+
+Na stranici Nalazi istaknute su samo vrednosti koje je sam nalaz označio (H, L, ↑, ↓, *). Aplikacija nema svoje
+referentne tabele, ne poredi sama i ne kaže da li je promena kroz vreme dobra ili loša; grafikon samo crta prepisane brojeve.
+Pitanja za lekara aplikacija samo predlaže (kad nešto ne piše u dokumentu) i nikad na njih ne odgovara.

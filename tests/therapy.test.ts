@@ -131,7 +131,10 @@ test('diet and oxygen hours are for the whole day; activity is flexible', () => 
     reason: 'activity',
   });
   assert.equal(planItem('medication', readInstructions('po potrebi')).reason, 'as_needed');
-  assert.deepEqual(planItem('monitoring', readInstructions('Meriti pritisak ujutru i uveče')).times, ['08:00', '20:00']);
+  assert.deepEqual(planItem('monitoring', readInstructions('Meriti pritisak ujutru i uveče')).times, [
+    '08:00',
+    '20:00',
+  ]);
 });
 
 test('a therapy with a written duration ends; one without stays active', () => {
