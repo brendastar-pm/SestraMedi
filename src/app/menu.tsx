@@ -9,7 +9,7 @@ const ITEMS: { label: StringKey; href: Href }[] = [
   { label: 'section.appointments', href: '/section/appointments' },
   { label: 'section.medications', href: '/section/medications' },
   { label: 'section.reports', href: '/section/reports' },
-  { label: 'section.documents', href: '/section/documents' },
+  { label: 'section.documents', href: '/documents' },
   { label: 'section.privacy', href: '/privacy' },
   { label: 'section.language', href: '/language' },
 ];

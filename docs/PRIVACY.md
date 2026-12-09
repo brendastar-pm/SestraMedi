@@ -6,9 +6,10 @@ Osnov obrade je izričita saglasnost, posebno za svaku svrhu. Sve je isključeno
 | Funkcija | Član GDPR | Gde u kodu | Faza |
 | --- | --- | --- | --- |
 | Saglasnosti po svrsi (zdravstveni podaci, AI cloud, cloud kopija, statistika), povlačenje jednim dodirom | 6, 7, 9 | `features/privacy/consent.ts`, `app/privacy.tsx` | osnova |
-| Brisanje svih podataka | 17 | `data/db.ts` `deleteAllData` | osnova (fajlovi i cloud: TODO) |
+| Brisanje svih podataka | 17 | `data/db.ts` `deleteAllData` | osnova, sa fajlovima dokumenata (cloud: TODO) |
 | Pregled svih podataka | 15 | `app/privacy.tsx` | 1 |
 | Izvoz (PDF + JSON/ZIP sa originalima) | 20 | | 1 |
+| Čuvanje dokumenata samo uz saglasnost za zdravstvene podatke; brisanje pojedinačnog dokumenta | 7, 9, 17 | `features/documents` | 1 |
 | Ispravka pogrešno pročitanih podataka | 16 | | 1 |
 | Rok čuvanja i automatsko brisanje | 5(1)(e) | | 2 |
 | Dnevnik slanja van telefona | 5(2), 15 | tabela `disclosure_log` | 3 |

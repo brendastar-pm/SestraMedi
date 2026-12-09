@@ -1,0 +1,112 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AttachSheet } from '../components/AttachSheet';
+import { kindLabel } from '../features/documents/parse';
+import { listDocuments, type StoredDocument } from '../features/documents/store';
+import { useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
+import { useI18n } from '../i18n/I18nProvider';
+import { theme } from '../theme';
+
+/** All documents stored on this phone, newest first, with a big "add" button. */
+export default function DocumentsScreen() {
+  const db = useSQLiteContext();
+  const { t, lang } = useI18n();
+  const [docs, setDocs] = useState<StoredDocument[]>([]);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const { upload, busy } = useDocumentUpload();
+
+  const reload = useCallback(() => {
+    listDocuments(db).then(setDocs);
+  }, [db]);
+  useFocusEffect(reload);
+
+  async function add(source: UploadSource) {
+    const doc = await upload(source);
+    if (!doc) return;
+    reload();
+    router.push({ pathname: '/document/[id]', params: { id: String(doc.id) } });
+  }
+
+  return (
+    <View style={styles.flex}>
+      <FlatList
+        contentContainerStyle={styles.list}
+        data={docs}
+        keyExtractor={(d) => String(d.id)}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              style={[styles.addButton, busy && styles.disabled]}
+              onPress={() => setSheetOpen(true)}
+            >
+              {busy ? <ActivityIndicator color={theme.color.onPrimary} /> : <Text style={styles.addIcon}>＋</Text>}
+              <Text style={styles.addLabel}>{busy ? t('attach.reading') : t('attachTitle')}</Text>
+            </Pressable>
+            <Text style={styles.note}>{t('documents.local')}</Text>
+          </View>
+        }
+        ListEmptyComponent={<Text style={styles.note}>{t('documents.empty')}</Text>}
+        renderItem={({ item }) => (
+          <Pressable
+            accessibilityRole="button"
+            style={styles.item}
+            onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(item.id) } })}
+          >
+            {item.previewPath ? (
+              <Image source={{ uri: item.previewPath }} style={styles.thumb} />
+            ) : (
+              <View style={[styles.thumb, styles.thumbEmpty]}>
+                <Text style={styles.addIcon}>📄</Text>
+              </View>
+            )}
+            <View style={styles.flex}>
+              <Text style={styles.title} numberOfLines={1}>
+                {kindLabel(item.parsed.kind, lang)}
+              </Text>
+              <Text style={styles.meta} numberOfLines={2}>
+                {[item.parsed.date, item.parsed.doctor, item.name].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+          </Pressable>
+        )}
+      />
+      <AttachSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} onPick={add} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  list: { padding: theme.space.md, gap: theme.space.sm },
+  header: { gap: theme.space.sm, marginBottom: theme.space.sm },
+  addButton: {
+    minHeight: theme.touch + 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.space.sm,
+    borderRadius: theme.radius,
+    backgroundColor: theme.color.primary,
+  },
+  disabled: { opacity: 0.7 },
+  addIcon: { fontSize: 26, color: theme.color.onPrimary },
+  addLabel: { fontSize: theme.font.body, color: theme.color.onPrimary, fontWeight: '600' },
+  note: { fontSize: theme.font.small, color: theme.color.textMuted },
+  item: {
+    minHeight: theme.touch + 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.md,
+    padding: theme.space.sm,
+    borderRadius: theme.radius,
+    backgroundColor: theme.color.surface,
+  },
+  thumb: { width: 64, height: 80, borderRadius: 8, backgroundColor: theme.color.background },
+  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: theme.font.body, color: theme.color.text, fontWeight: '600' },
+  meta: { fontSize: theme.font.small, color: theme.color.textMuted },
+});

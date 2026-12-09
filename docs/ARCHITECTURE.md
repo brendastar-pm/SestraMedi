@@ -11,7 +11,7 @@ Jedan paket na telefonu: chat je ulaz u sve, moduli rade lokalno, a dva cloud se
 | Centar za privatnost (saglasnosti, brisanje) | telefon | osnova |
 | Raspored lekova i aktivnosti, preračun posle preskočene doze | telefon | faza 2 |
 | Kalendar telefona (expo-calendar) i alarmi (expo-notifications, `alarmClock` na Androidu) | telefon | faza 2 |
-| Slikanje dokumenata i OCR (ML Kit / Apple Vision) | telefon | faza 1 i 3 |
+| Upload dokumenata (kamera, galerija, PDF) i OCR (ML Kit, na telefonu); čitanje vrste, datuma, lekara, ustanove i lekova (`features/documents`) | telefon | faza 1: osnova (latinica; ćirilica i šifrovanje fajlova: TODO) |
 | AI objašnjenja | cloud model, samo redigovan tekst | faza 3 |
 | Šifrovana kopija | korisnikov Google Drive (appDataFolder) / iCloud | faza 4 |
 
