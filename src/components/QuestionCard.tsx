@@ -10,7 +10,8 @@ import {
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from './ui/Text';
 import { getSetting, setSetting } from '../data/db';
 import { recordingExists, recordingUri } from '../features/questions/recordings';
 import { specialtyByKey, specialtyForSr } from '../features/appointments/parse';

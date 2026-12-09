@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/ui/Text';
 import { useI18n } from '../i18n/I18nProvider';
 import type { Lang } from '../i18n/strings';
 import { theme } from '../theme';

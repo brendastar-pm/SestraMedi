@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../../components/ui/Text';
 import { Chips } from '../../components/Chips';
 import { normalizeDate, normalizeTime, SPECIALTIES } from '../../features/appointments/parse';
 import { addAppointment, fromIso, getAppointment, updateAppointment } from '../../features/appointments/store';

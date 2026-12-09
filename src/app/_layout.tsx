@@ -3,7 +3,8 @@ import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { useEffect } from 'react';
-import { AppState, Pressable, Text } from 'react-native';
+import { AppState, Pressable } from 'react-native';
+import { Text } from '../components/ui/Text';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DB_NAME, initDatabase } from '../data/db';
 import { rescheduleReminders } from '../features/therapy/notify';
@@ -63,7 +64,7 @@ function AppStack() {
       screenOptions={{
         headerStyle: { backgroundColor: theme.color.primary },
         headerTintColor: theme.color.onPrimary,
-        headerTitleStyle: { fontSize: theme.font.title },
+        headerTitleStyle: { fontSize: theme.font.title, fontFamily: theme.fontFamily, fontWeight: '700' },
         contentStyle: { backgroundColor: theme.color.background },
       }}
     >
