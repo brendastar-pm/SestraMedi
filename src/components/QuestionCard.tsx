@@ -1,18 +1,17 @@
 import {
-  RecordingPresets,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
   useAudioPlayer,
   useAudioPlayerStatus,
-  useAudioRecorder,
-  useAudioRecorderState,
+  useAudioStream,
 } from 'expo-audio';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from './ui/Text';
 import { getSetting, setSetting } from '../data/db';
+import { AnswerTranscript } from './AnswerTranscript';
 import { recordingExists, recordingUri } from '../features/questions/recordings';
 import { specialtyByKey, specialtyForSr } from '../features/appointments/parse';
 import {
@@ -150,6 +149,7 @@ export function QuestionCard({ q, onChange, visitId, visitLabel }: Props) {
           }
         />
       ) : null}
+      {q.audioPath && !recording ? <AnswerTranscript q={q} onChange={onChange} /> : null}
 
       {notes !== null ? (
         <>
@@ -257,13 +257,23 @@ export function QuestionCard({ q, onChange, visitId, visitLabel }: Props) {
   );
 }
 
-/** Records the doctor's answer. The microphone is asked for only now, when the user starts. */
+/**
+ * Records the doctor's answer. The microphone is asked for only now, when the user starts.
+ * Saved as WAV, 16 kHz mono: what whisper.cpp reads to make the text (about 2 MB per minute).
+ */
 function Recorder({ onCancel, onSaved }: { onCancel: () => void; onSaved: (uri: string, seconds: number) => void }) {
   const { t } = useI18n();
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const state = useAudioRecorderState(recorder, 500);
+  const { stream } = useAudioStream({ sampleRate: 16000, channels: 1, encoding: 'int16' });
   const [denied, setDenied] = useState(false);
   const [started, setStarted] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const startedAt = useRef(0);
+
+  useEffect(() => {
+    if (!started) return;
+    const id = setInterval(() => setElapsed((Date.now() - startedAt.current) / 1000), 500);
+    return () => clearInterval(id);
+  }, [started]);
 
   async function start() {
     const perm = await requestRecordingPermissionsAsync();
@@ -272,21 +282,22 @@ function Recorder({ onCancel, onSaved }: { onCancel: () => void; onSaved: (uri: 
       return;
     }
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-    await recorder.prepareToRecordAsync();
-    recorder.record();
+    await stream.start();
+    await stream.startFileRecordingAsync({ format: 'wav' });
+    startedAt.current = Date.now();
     setStarted(true);
   }
 
   async function stop() {
-    const seconds = state.durationMillis / 1000;
-    await recorder.stop();
+    const result = await stream.stopFileRecordingAsync();
+    stream.stop();
     await setAudioModeAsync({ allowsRecording: false });
-    if (recorder.uri) onSaved(recorder.uri, seconds);
+    if (result.uri) onSaved(result.uri, result.duration);
     else onCancel();
   }
 
   async function cancel() {
-    if (started) await recorder.stop();
+    if (started) stream.stop();
     await setAudioModeAsync({ allowsRecording: false });
     onCancel();
   }
@@ -295,11 +306,7 @@ function Recorder({ onCancel, onSaved }: { onCancel: () => void; onSaved: (uri: 
     <View style={styles.recorder}>
       <Text style={styles.meta}>{t('rec.hint')}</Text>
       {denied ? <Text style={styles.error}>{t('rec.denied')}</Text> : null}
-      {started ? (
-        <Text style={styles.timer}>
-          {state.isRecording ? '🔴' : '⏸'} {mmss(state.durationMillis / 1000)}
-        </Text>
-      ) : null}
+      {started ? <Text style={styles.timer}>🔴 {mmss(elapsed)}</Text> : null}
       <View style={styles.row}>
         <Pressable accessibilityRole="button" style={styles.small} onPress={cancel}>
           <Text style={styles.smallText}>{t('cancel')}</Text>
