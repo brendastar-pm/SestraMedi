@@ -187,3 +187,44 @@ export function filterQuestions<T extends QuestionLike>(questions: T[], f: Quest
       f.order === 'newest' ? b.createdAt.localeCompare(a.createdAt) : a.createdAt.localeCompare(b.createdAt),
     );
 }
+
+// ---------- Questions for one visit ----------
+
+export interface VisitQuestion {
+  answered: boolean;
+  specialty: string | null;
+  doctor: string | null;
+  /** null: matched by specialty or doctor; 0: never matched by itself; > 0: attached to that appointment. */
+  appointmentId: number | null;
+}
+
+export interface Visit {
+  id: number;
+  specialty: string | null;
+  doctor: string | null;
+}
+
+/** "prim. dr Jelena Marković" and "dr Jelena Markovic" are the same doctor. */
+export function sameDoctor(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const key = (s: string) =>
+    fold(s)
+      .replace(/\b(prim|doc|prof|ass?|mr|sci|med|spec|dr)\b\.?/g, ' ')
+      .replace(/[^a-z ]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 1)
+      .join(' ');
+  return key(a) !== '' && key(a) === key(b);
+}
+
+/** Does the question belong to this appointment? Attached to it, or for its specialty or doctor. */
+export function isForVisit(q: VisitQuestion, v: Visit): boolean {
+  if (q.appointmentId !== null) return q.appointmentId === v.id;
+  if (v.specialty && q.specialty === v.specialty) return true;
+  return sameDoctor(q.doctor, v.doctor);
+}
+
+/** Open questions for the visit; with answered ones when `withAnswered`. */
+export function questionsForVisit<T extends VisitQuestion>(questions: T[], v: Visit, withAnswered = false): T[] {
+  return questions.filter((q) => (withAnswered || !q.answered) && isForVisit(q, v));
+}

@@ -25,3 +25,5 @@ Pitanja za lekara aplikacija samo predlaže (kad nešto ne piše u dokumentu) i 
 
 Termini i uputi su samo logistika: datumi, rok važenja, ustanova. Termin iz razgovora se upisuje tek kad ga korisnik potvrdi.
 Hitna stanja i medicinska pitanja se proveravaju pre prepoznavanja termina. Adresa se nikad ne izmišlja.
+
+Odgovore lekara (beleške i snimke) aplikacija samo čuva; ne tumači ih, ne pretvara u tekst i ne menja terapiju na osnovu njih.

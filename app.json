@@ -35,8 +35,13 @@
         "expo-image-picker",
         {
           "photosPermission": "SestraMedi koristi slike samo da pročita dokumente koje izaberete. Slike ostaju na telefonu.",
-          "cameraPermission": "SestraMedi koristi kameru da slikate medicinske dokumente. Slike ostaju na telefonu.",
-          "microphonePermission": false
+          "cameraPermission": "SestraMedi koristi kameru da slikate medicinske dokumente. Slike ostaju na telefonu."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "SestraMedi koristi mikrofon samo kada sami pokrenete snimanje odgovora lekara. Snimak ostaje na telefonu."
         }
       ]
     ],

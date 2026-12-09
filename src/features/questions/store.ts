@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { specialtyByKey, specialtyForSr } from '../appointments/parse';
+import { findAuthorSpecialty, parseReferral, specialtyByKey, specialtyForSr } from '../appointments/parse';
+import { deleteRecordingsWhere, keepRecording, removeRecording } from './recordings';
 import { listAppointments, listReferrals } from '../appointments/store';
 import { listDocuments } from '../documents/store';
 import { findTakenDate, isResult, resultValues } from '../reports/labs';
@@ -21,6 +22,14 @@ export interface Question {
   answeredAt: string | null;
   /** "YYYY-MM-DD HH:MM:SS", UTC */
   createdAt: string;
+  /** The specialist the question is for (specialty key), when known. */
+  specialty: string | null;
+  doctor: string | null;
+  /** null: matched to appointments by specialty or doctor; 0: never by itself; > 0: that appointment. */
+  appointmentId: number | null;
+  /** A recorded answer, kept only in the app's private folder. */
+  audioPath: string | null;
+  audioSeconds: number | null;
 }
 
 interface Row {
@@ -36,6 +45,11 @@ interface Row {
   answer: string | null;
   answered_at: string | null;
   created_at: string;
+  specialty: string | null;
+  doctor: string | null;
+  appointment_id: number | null;
+  audio_path: string | null;
+  audio_seconds: number | null;
 }
 
 function fromRow(r: Row): Question {
@@ -52,6 +66,11 @@ function fromRow(r: Row): Question {
     answer: r.answer,
     answeredAt: r.answered_at,
     createdAt: r.created_at,
+    specialty: r.specialty,
+    doctor: r.doctor,
+    appointmentId: r.appointment_id,
+    audioPath: r.audio_path,
+    audioSeconds: r.audio_seconds,
   };
 }
 
@@ -121,6 +140,105 @@ export async function syncProposedQuestions(db: SQLiteDatabase): Promise<void> {
        (source_type = 'therapy' AND source_id NOT IN (SELECT id FROM therapy_items)) OR
        (source_type = 'document' AND source_id NOT IN (SELECT id FROM documents)))`,
   );
+  await fillSpecialists(db, therapy, docs);
+}
+
+/**
+ * Which specialist a question is for: the doctor who prescribed the therapy item, or who wrote
+ * the document, and that doctor's specialty; for a referral, the specialty it sends to.
+ * Filled once; a question the user changed keeps the user's choice.
+ */
+async function fillSpecialists(
+  db: SQLiteDatabase,
+  therapy: Awaited<ReturnType<typeof listTherapy>>,
+  docs: Awaited<ReturnType<typeof listDocuments>>,
+): Promise<void> {
+  const rows = await db.getAllAsync<{ id: number; source_type: string; source_id: number }>(
+    `SELECT id, source_type, source_id FROM questions
+     WHERE deleted = 0 AND specialty IS NULL AND doctor IS NULL AND source_id IS NOT NULL`,
+  );
+  const docById = new Map(docs.map((d) => [d.id, d]));
+  const itemById = new Map(therapy.map((t) => [t.id, t]));
+  for (const r of rows) {
+    let specialty: string | undefined;
+    let doctor: string | undefined;
+    if (r.source_type === 'therapy') {
+      const item = itemById.get(r.source_id);
+      const doc = item?.documentId ? docById.get(item.documentId) : undefined;
+      doctor = item?.doctor ?? undefined;
+      specialty = doc ? findAuthorSpecialty(doc.text)?.key : undefined;
+    } else if (r.source_type === 'document') {
+      const doc = docById.get(r.source_id);
+      if (doc?.parsed.kind === 'referral') specialty = parseReferral(doc.text).specialty;
+      else if (doc) {
+        doctor = doc.parsed.doctor;
+        specialty = findAuthorSpecialty(doc.text)?.key;
+      }
+    }
+    if (specialty || doctor)
+      await db.runAsync(
+        'UPDATE questions SET specialty = ?, doctor = ? WHERE id = ?',
+        specialty ?? null,
+        doctor ?? null,
+        r.id,
+      );
+  }
+}
+
+/** Attach to an appointment (id), let it match by specialty (null), or keep it off all appointments (0). */
+export async function attachQuestion(db: SQLiteDatabase, id: number, appointmentId: number | null): Promise<void> {
+  await db.runAsync('UPDATE questions SET appointment_id = ? WHERE id = ?', appointmentId, id);
+}
+
+export async function setQuestionSpecialty(db: SQLiteDatabase, id: number, specialty: string | null): Promise<void> {
+  await db.runAsync('UPDATE questions SET specialty = ? WHERE id = ?', specialty, id);
+}
+
+/** Notes written while the doctor answers; empty notes and no recording reopen the question. */
+export async function saveNotes(db: SQLiteDatabase, id: number, notes: string): Promise<void> {
+  const text = notes.trim();
+  await db.runAsync(
+    `UPDATE questions SET answer = ?,
+       answered = CASE WHEN ? <> '' OR audio_path IS NOT NULL THEN 1 ELSE 0 END,
+       answered_at = CASE WHEN ? <> '' OR audio_path IS NOT NULL THEN COALESCE(answered_at, datetime('now')) ELSE NULL END
+     WHERE id = ?`,
+    text || null,
+    text,
+    text,
+    id,
+  );
+}
+
+/** A recorded answer: the file is moved into the app's private folder; the question counts as answered. */
+export async function saveRecording(db: SQLiteDatabase, id: number, uri: string, seconds: number): Promise<void> {
+  const old = await db.getFirstAsync<{ audio_path: string | null }>(
+    'SELECT audio_path FROM questions WHERE id = ?',
+    id,
+  );
+  const path = keepRecording(uri, id);
+  await db.runAsync(
+    `UPDATE questions SET audio_path = ?, audio_seconds = ?, answered = 1,
+       answered_at = COALESCE(answered_at, datetime('now')) WHERE id = ?`,
+    path,
+    Math.round(seconds),
+    id,
+  );
+  if (old?.audio_path) removeRecording(old.audio_path);
+}
+
+export async function deleteRecording(db: SQLiteDatabase, id: number): Promise<void> {
+  const row = await db.getFirstAsync<{ audio_path: string | null }>(
+    'SELECT audio_path FROM questions WHERE id = ?',
+    id,
+  );
+  if (row?.audio_path) removeRecording(row.audio_path);
+  await db.runAsync(
+    `UPDATE questions SET audio_path = NULL, audio_seconds = NULL,
+       answered = CASE WHEN COALESCE(answer, '') <> '' THEN 1 ELSE 0 END,
+       answered_at = CASE WHEN COALESCE(answer, '') <> '' THEN answered_at ELSE NULL END
+     WHERE id = ?`,
+    id,
+  );
 }
 
 export async function listQuestions(db: SQLiteDatabase): Promise<Question[]> {
@@ -131,22 +249,33 @@ export async function listQuestions(db: SQLiteDatabase): Promise<Question[]> {
 export async function addQuestion(
   db: SQLiteDatabase,
   text: string,
-  opts: { topic: Topic; sourceType?: 'therapy' | 'document' | 'manual'; sourceId?: number; autoKey?: string },
+  opts: {
+    topic: Topic;
+    sourceType?: 'therapy' | 'document' | 'manual';
+    sourceId?: number;
+    autoKey?: string;
+    specialty?: string | null;
+    appointmentId?: number | null;
+  },
 ): Promise<void> {
   await db.runAsync(
-    `INSERT INTO questions (auto_key, text_sr, text_en, topic, source_type, source_id) VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO questions (auto_key, text_sr, text_en, topic, source_type, source_id, specialty, appointment_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     opts.autoKey ?? null,
     text.trim(),
     text.trim(),
     opts.topic,
     opts.sourceType ?? 'manual',
     opts.sourceId ?? null,
+    opts.specialty ?? null,
+    opts.appointmentId ?? null,
   );
 }
 
 export async function answerQuestion(db: SQLiteDatabase, id: number, answer: string | null): Promise<void> {
   if (answer === null) {
-    await db.runAsync('UPDATE questions SET answered = 0, answer = NULL, answered_at = NULL WHERE id = ?', id);
+    // Reopen: notes and recording stay, the question is asked again.
+    await db.runAsync('UPDATE questions SET answered = 0, answered_at = NULL WHERE id = ?', id);
   } else {
     await db.runAsync(
       "UPDATE questions SET answered = 1, answer = ?, answered_at = datetime('now') WHERE id = ?",
@@ -156,9 +285,10 @@ export async function answerQuestion(db: SQLiteDatabase, id: number, answer: str
   }
 }
 
-/** Hidden, not removed: a proposed question must not come back. */
+/** Hidden, not removed: a proposed question must not come back. Its recording is deleted. */
 export async function deleteQuestion(db: SQLiteDatabase, id: number): Promise<void> {
-  await db.runAsync('UPDATE questions SET deleted = 1 WHERE id = ?', id);
+  await deleteRecordingsWhere(db, 'id = ?', id);
+  await db.runAsync('UPDATE questions SET deleted = 1, audio_path = NULL, audio_seconds = NULL WHERE id = ?', id);
 }
 
 /** The question written on a document page ("Pitanje za lekara"). */

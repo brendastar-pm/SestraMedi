@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import PdfThumbnail from 'react-native-pdf-thumbnail';
+import { deleteRecordingsWhere } from '../questions/recordings';
 import { parseDocument, type ParsedDocument } from './parse';
 
 /**
@@ -79,7 +80,11 @@ export function isReadable(mimeType: string | null | undefined, name: string): b
 }
 
 /** Reads the text of an image, or of the first pages of a PDF, on the device. */
-async function readText(file: File, pdf: boolean, folder: Directory): Promise<{ text: string; preview: string | null }> {
+async function readText(
+  file: File,
+  pdf: boolean,
+  folder: Directory,
+): Promise<{ text: string; preview: string | null }> {
   if (!pdf) {
     const result = await recognizeText(file.uri);
     return { text: result.text, preview: file.uri };
@@ -194,13 +199,16 @@ function pageNumber(uri: string): number {
 export async function deleteDocument(db: SQLiteDatabase, doc: StoredDocument): Promise<void> {
   const folder = new File(doc.filePath).parentDirectory;
   if (folder.exists) folder.delete();
+  await deleteRecordingsWhere(db, "source_type = 'document' AND source_id = ?", doc.id);
+  await deleteRecordingsWhere(
+    db,
+    "source_type = 'therapy' AND source_id IN (SELECT id FROM therapy_items WHERE document_id = ?)",
+    doc.id,
+  );
   // Its therapy items go too: they would have no origin left.
   await db.runAsync('DELETE FROM therapy_items WHERE document_id = ?', doc.id);
   await db.runAsync("DELETE FROM questions WHERE source_type = 'document' AND source_id = ?", doc.id);
-  await db.runAsync(
-    "DELETE FROM appointments WHERE source_type = 'document' AND source_id = ?",
-    doc.id,
-  );
+  await db.runAsync("DELETE FROM appointments WHERE source_type = 'document' AND source_id = ?", doc.id);
   await db.runAsync('DELETE FROM referral_edits WHERE document_id = ?', doc.id);
   await db.runAsync('DELETE FROM documents WHERE id = ?', doc.id);
 }

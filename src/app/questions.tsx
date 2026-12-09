@@ -1,29 +1,23 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Chips } from '../components/Chips';
-import { filterQuestions, type QuestionFilter, type Topic } from '../features/questions/auto';
+import { QuestionCard } from '../components/QuestionCard';
+import { specialtyByKey } from '../features/appointments/parse';
+import { fromIso, listAppointments, type Appointment } from '../features/appointments/store';
+import { filterQuestions, isForVisit, type QuestionFilter, type Topic } from '../features/questions/auto';
+import { isoDate } from '../features/therapy/day';
 import {
   addQuestion,
-  answerQuestion,
-  deleteQuestion,
   listQuestions,
   syncProposedQuestions,
   type Question,
 } from '../features/questions/store';
 import { useI18n } from '../i18n/I18nProvider';
-import type { StringKey } from '../i18n/strings';
 import { theme } from '../theme';
 
 const TOPICS: Topic[] = ['therapy', 'results', 'schedule', 'appointments', 'documents', 'other'];
-
-/** "2026-12-09 17:10:00" (UTC) → "09.12.2026." in local time. */
-function formatCreated(utc: string): string {
-  const d = new Date(utc.replace(' ', 'T') + 'Z');
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}.`;
-}
 
 /** All questions for the doctor: proposed by the app or written by the user, with where they came from. */
 export default function QuestionsScreen() {
@@ -32,12 +26,15 @@ export default function QuestionsScreen() {
   const [questions, setQuestions] = useState<Question[] | null>(null);
   const [filter, setFilter] = useState<QuestionFilter>({ topic: null, subject: null, status: 'open', order: 'newest' });
   const [draft, setDraft] = useState('');
-  const [answering, setAnswering] = useState<{ id: number; text: string } | null>(null);
+  const [visits, setVisits] = useState<Appointment[]>([]);
 
   const reload = useCallback(() => {
     syncProposedQuestions(db)
-      .then(() => listQuestions(db))
-      .then(setQuestions)
+      .then(() => Promise.all([listQuestions(db), listAppointments(db)]))
+      .then(([qs, appts]) => {
+        setQuestions(qs);
+        setVisits(appts.filter((a) => a.date >= isoDate(new Date())));
+      })
       .catch((e) => console.warn('Loading questions failed', e));
   }, [db]);
   useFocusEffect(reload);
@@ -49,18 +46,23 @@ export default function QuestionsScreen() {
   if (!questions) return null;
   const shown = filterQuestions(questions, filter);
 
+  /** The first upcoming appointment the question will be asked at. */
+  function visitFor(q: Question) {
+    if (q.answered) return null;
+    const v = visits.find((a) => isForVisit(q, a));
+    if (!v) return null;
+    const spec = specialtyByKey(v.specialty);
+    return {
+      id: v.id,
+      label: [fromIso(v.date), v.time, spec ? (lang === 'sr' ? spec.sr : spec.en) : v.doctor].filter(Boolean).join(' '),
+    };
+  }
+
   async function add() {
     if (!draft.trim()) return;
     await addQuestion(db, draft, { topic: filter.topic ?? 'other' });
     setDraft('');
     reload();
-  }
-
-  function openSource(q: Question) {
-    if (q.sourceType === 'therapy' && q.sourceId)
-      router.push({ pathname: '/therapy/[id]', params: { id: String(q.sourceId) } });
-    if (q.sourceType === 'document' && q.sourceId)
-      router.push({ pathname: '/document/[id]', params: { id: String(q.sourceId) } });
   }
 
   return (
@@ -115,108 +117,7 @@ export default function QuestionsScreen() {
 
       {shown.length === 0 ? <Text style={styles.empty}>{t('questions.empty')}</Text> : null}
       {shown.map((q) => (
-        <View key={q.id} style={[styles.card, q.answered && styles.answered]}>
-          <Text style={styles.meta}>
-            {formatCreated(q.createdAt)} · {t(`topic.${q.topic}` as StringKey)}
-            {q.subject ? ` · ${q.subject}` : ''}
-          </Text>
-          <Text style={styles.question}>{lang === 'sr' ? q.sr : q.en}</Text>
-          {q.sourceType !== 'manual' ? (
-            <Pressable accessibilityRole="link" style={styles.source} onPress={() => openSource(q)}>
-              <Text style={styles.link}>
-                {t('questions.from')}:{' '}
-                {t(q.sourceType === 'therapy' ? 'questions.fromTherapy' : 'questions.fromDocument')} ›
-              </Text>
-            </Pressable>
-          ) : (
-            <Text style={styles.meta}>
-              {t('questions.from')}: {t('questions.fromManual')}
-            </Text>
-          )}
-          {q.answered ? (
-            <>
-              <Text style={styles.answer}>
-                <Text style={styles.bold}>
-                  {t('questions.answerLabel')}
-                  {q.answeredAt ? ` (${formatCreated(q.answeredAt)})` : ''}:{' '}
-                </Text>
-                {q.answer || '—'}
-              </Text>
-              {q.sourceType === 'therapy' ? (
-                <Pressable accessibilityRole="button" style={styles.small} onPress={() => openSource(q)}>
-                  <Text style={styles.smallText}>{t('questions.editItem')}</Text>
-                </Pressable>
-              ) : null}
-              <Pressable
-                accessibilityRole="button"
-                style={styles.small}
-                onPress={async () => {
-                  await answerQuestion(db, q.id, null);
-                  reload();
-                }}
-              >
-                <Text style={styles.smallText}>{t('questions.reopen')}</Text>
-              </Pressable>
-            </>
-          ) : answering?.id === q.id ? (
-            <>
-              <TextInput
-                accessibilityLabel={t('questions.answerPlaceholder')}
-                placeholder={t('questions.answerPlaceholder')}
-                value={answering.text}
-                onChangeText={(text) => setAnswering({ id: q.id, text })}
-                multiline
-                autoFocus
-                style={styles.input}
-              />
-              <View style={styles.row}>
-                <Pressable accessibilityRole="button" style={styles.small} onPress={() => setAnswering(null)}>
-                  <Text style={styles.smallText}>{t('cancel')}</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.small, styles.primary]}
-                  onPress={async () => {
-                    await answerQuestion(db, q.id, answering.text);
-                    setAnswering(null);
-                    reload();
-                  }}
-                >
-                  <Text style={[styles.smallText, styles.primaryText]}>{t('questions.markAnswered')}</Text>
-                </Pressable>
-              </View>
-            </>
-          ) : (
-            <View style={styles.row}>
-              <Pressable
-                accessibilityRole="button"
-                style={[styles.small, styles.primary]}
-                onPress={() => setAnswering({ id: q.id, text: '' })}
-              >
-                <Text style={[styles.smallText, styles.primaryText]}>{t('questions.answer')}</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                style={styles.small}
-                onPress={() =>
-                  Alert.alert(t('questions.delete'), lang === 'sr' ? q.sr : q.en, [
-                    { text: t('cancel'), style: 'cancel' },
-                    {
-                      text: t('questions.delete'),
-                      style: 'destructive',
-                      onPress: async () => {
-                        await deleteQuestion(db, q.id);
-                        reload();
-                      },
-                    },
-                  ])
-                }
-              >
-                <Text style={styles.smallText}>{t('questions.delete')}</Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
+        <QuestionCard key={q.id} q={q} onChange={reload} visitLabel={visitFor(q)} />
       ))}
     </ScrollView>
   );

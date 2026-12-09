@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { mapsUrl, normalizeDate, specialtyByKey, specialtyForSr } from '../../features/appointments/parse';
 import {
   deleteAppointment,
@@ -13,6 +13,9 @@ import {
   type Appointment,
   type Referral,
 } from '../../features/appointments/store';
+import { openMaps } from '../../components/openMaps';
+import { questionsForVisit } from '../../features/questions/auto';
+import { listQuestions, syncProposedQuestions, type Question } from '../../features/questions/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import { theme } from '../../theme';
 
@@ -28,14 +31,17 @@ export default function AppointmentsScreen() {
   const { t, lang } = useI18n();
   const [referrals, setReferrals] = useState<Referral[] | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [questions, setQuestions] = useState<Question[]>([]);
   const [editing, setEditing] = useState<{ id: number; text: string; error?: boolean } | null>(null);
 
   const reload = useCallback(() => {
     syncReferralAppointments(db)
-      .then(() => Promise.all([listReferrals(db), listAppointments(db)]))
-      .then(([r, a]) => {
+      .then(() => syncProposedQuestions(db))
+      .then(() => Promise.all([listReferrals(db), listAppointments(db), listQuestions(db)]))
+      .then(([r, a, q]) => {
         setReferrals(r);
         setAppointments(a);
+        setQuestions(q);
       })
       .catch((e) => console.warn('Loading appointments failed', e));
   }, [db]);
@@ -57,31 +63,43 @@ export default function AppointmentsScreen() {
     return t(`day.full.${day}` as 'day.full.0');
   }
 
-  function openMaps(a: Appointment) {
-    const url = mapsUrl(a.institution, a.address);
-    if (!url) return;
-    Alert.alert(t('appt.mapsTitle'), t('appt.mapsNote'), [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('appt.openMaps'), onPress: () => Linking.openURL(url) },
-    ]);
-  }
-
   function renderAppointment(a: Appointment, isPast: boolean) {
     const who = [a.doctor, specialtyName(a.specialty)].filter(Boolean).join(', ');
     const where = [a.institution, a.address].filter(Boolean).join(', ');
     return (
       <View key={a.id} style={[styles.card, isPast && styles.past]}>
-        <Text style={styles.when}>
-          {weekday(a.date)}, {fromIso(a.date)}.{a.time ? ` ${t('appt.at')} ${a.time}` : ''}
-        </Text>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.source}
+          onPress={() => router.push({ pathname: '/appointments/[id]', params: { id: String(a.id) } })}
+        >
+          <Text style={styles.when}>
+            {weekday(a.date)}, {fromIso(a.date)}.{a.time ? ` ${t('appt.at')} ${a.time}` : ''} ›
+          </Text>
+        </Pressable>
         <Text style={styles.body}>{who || t('appt.doctorUnknown')}</Text>
         {where ? <Text style={styles.body}>{where}</Text> : null}
         {!a.address && !isPast ? <Text style={styles.meta}>{t('appt.noAddress')}</Text> : null}
         {a.note ? <Text style={styles.meta}>{a.note}</Text> : null}
         <Text style={styles.meta}>{t(`appt.source.${a.sourceType}`)}</Text>
+        {!isPast ? (
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.small, styles.questions]}
+            onPress={() => router.push({ pathname: '/appointments/[id]', params: { id: String(a.id) } })}
+          >
+            <Text style={styles.smallText}>
+              ❓ {t('visit.questions')} ({questionsForVisit(questions, a).length})
+            </Text>
+          </Pressable>
+        ) : null}
         <View style={styles.row}>
           {mapsUrl(a.institution, a.address) ? (
-            <Pressable accessibilityRole="link" style={[styles.small, styles.primary]} onPress={() => openMaps(a)}>
+            <Pressable
+              accessibilityRole="link"
+              style={[styles.small, styles.primary]}
+              onPress={() => openMaps(t, a.institution, a.address)}
+            >
               <Text style={[styles.smallText, styles.primaryText]}>📍 {t('appt.openMaps')}</Text>
             </Pressable>
           ) : null}
@@ -259,6 +277,7 @@ const styles = StyleSheet.create({
   error: { fontSize: theme.font.small, color: theme.color.danger },
   link: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
   source: { minHeight: theme.touch, justifyContent: 'center' },
+  questions: { alignSelf: 'flex-start' },
   gap: { gap: theme.space.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm },
   input: {
