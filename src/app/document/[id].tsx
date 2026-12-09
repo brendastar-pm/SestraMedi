@@ -2,9 +2,15 @@ import { File } from 'expo-file-system';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { formatMedicine, kindLabel } from '../../features/documents/parse';
-import { deleteDocument, documentPages, getDocument, type StoredDocument } from '../../features/documents/store';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { formatMeasurement, formatMedicine, kindLabel } from '../../features/documents/parse';
+import {
+  deleteDocument,
+  documentPages,
+  getDocument,
+  setDocumentQuestion,
+  type StoredDocument,
+} from '../../features/documents/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
 import { theme } from '../../theme';
@@ -15,10 +21,25 @@ export default function DocumentScreen() {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const [doc, setDoc] = useState<StoredDocument | null>(null);
+  const [question, setQuestion] = useState('');
+  const [savedQuestion, setSavedQuestion] = useState('');
 
   useEffect(() => {
-    getDocument(db, Number(id)).then(setDoc);
+    getDocument(db, Number(id)).then((d) => {
+      setDoc(d);
+      setQuestion(d?.question ?? '');
+      setSavedQuestion(d?.question ?? '');
+    });
   }, [db, id]);
+
+  // Saved by itself a moment after typing stops, so nothing is lost when leaving the screen.
+  useEffect(() => {
+    if (!doc || question.trim() === savedQuestion) return;
+    const timer = setTimeout(() => {
+      setDocumentQuestion(db, doc.id, question.trim()).then(() => setSavedQuestion(question.trim()));
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [db, doc, question, savedQuestion]);
 
   if (!doc) return <Stack.Screen options={{ title: t('document.title') }} />;
 
@@ -52,7 +73,8 @@ export default function DocumentScreen() {
       return;
     }
     const file = new File(doc.filePath);
-    if (await file.canPreview({ mimeType: doc.mimeType })) await file.preview({ title: doc.name, mimeType: doc.mimeType });
+    if (await file.canPreview({ mimeType: doc.mimeType }))
+      await file.preview({ title: doc.name, mimeType: doc.mimeType });
   }
 
   return (
@@ -87,6 +109,41 @@ export default function DocumentScreen() {
         ) : null}
       </View>
 
+      {doc.parsed.measurements.length || doc.parsed.conclusion ? (
+        <>
+          <Text style={styles.heading}>{t('document.values')}</Text>
+          <View style={styles.card}>
+            {doc.parsed.measurements.map((m) => (
+              <Text key={m.label} style={styles.text}>
+                • {formatMeasurement(m)}
+              </Text>
+            ))}
+            {doc.parsed.conclusion ? (
+              <Text style={styles.text}>
+                <Text style={styles.label}>{t('document.conclusion')}: </Text>„{doc.parsed.conclusion}“
+              </Text>
+            ) : null}
+            <Text style={styles.note}>{t('document.valuesNote')}</Text>
+          </View>
+        </>
+      ) : null}
+      {doc.parsed.graphic || !doc.text.trim() ? <Text style={styles.note}>{t('document.graphicNote')}</Text> : null}
+
+      <Text style={styles.heading}>{t('document.question')}</Text>
+      <View style={styles.card}>
+        <TextInput
+          accessibilityLabel={t('document.question')}
+          placeholder={t('document.questionHint')}
+          value={question}
+          onChangeText={setQuestion}
+          multiline
+          style={styles.input}
+        />
+        {savedQuestion && question.trim() === savedQuestion ? (
+          <Text style={styles.note}>✓ {t('document.questionSaved')}</Text>
+        ) : null}
+      </View>
+
       <Text style={styles.heading}>{t('document.fullText')}</Text>
       <View style={styles.card}>
         <Text style={styles.small} selectable>
@@ -109,10 +166,26 @@ const styles = StyleSheet.create({
   preview: { width: '100%', height: 320, borderRadius: theme.radius, backgroundColor: theme.color.surface },
   name: { fontSize: theme.font.small, color: theme.color.textMuted },
   heading: { fontSize: theme.font.title, color: theme.color.text, fontWeight: '600', marginTop: theme.space.md },
-  card: { padding: theme.space.md, borderRadius: theme.radius, backgroundColor: theme.color.surface, gap: theme.space.xs },
+  card: {
+    padding: theme.space.md,
+    borderRadius: theme.radius,
+    backgroundColor: theme.color.surface,
+    gap: theme.space.xs,
+  },
   text: { fontSize: theme.font.body, color: theme.color.text, lineHeight: 28 },
   label: { fontWeight: '600' },
   small: { fontSize: theme.font.small, color: theme.color.text, lineHeight: 24 },
+  note: { fontSize: theme.font.small, color: theme.color.textMuted, lineHeight: 24 },
+  input: {
+    minHeight: theme.touch * 2,
+    borderWidth: 1,
+    borderColor: theme.color.border,
+    borderRadius: 12,
+    padding: theme.space.sm,
+    fontSize: theme.font.body,
+    color: theme.color.text,
+    textAlignVertical: 'top',
+  },
   button: {
     minHeight: theme.touch,
     alignItems: 'center',

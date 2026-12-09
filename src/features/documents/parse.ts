@@ -5,6 +5,7 @@
  *
  * Pure module: no React/Expo imports, tested in tests/parse.test.ts.
  */
+import { extractMeasurements, findConclusion, isMostlyGraphic, type Measurement } from './measurements.ts';
 
 export type DocKind =
   | 'specialist_report'
@@ -12,6 +13,12 @@ export type DocKind =
   | 'referral'
   | 'prescription'
   | 'lab_result'
+  | 'ecg'
+  | 'holter'
+  | 'spirometry'
+  | 'blood_gas'
+  | 'ultrasound'
+  | 'imaging'
   | 'other';
 
 export interface Medicine {
@@ -25,6 +32,12 @@ export interface Medicine {
 
 export interface ParsedDocument {
   kind: DocKind;
+  /** Values copied as printed (EKG, spirometry, blood pressure…), never judged. */
+  measurements: Measurement[];
+  /** The doctor's conclusion, verbatim. */
+  conclusion?: string;
+  /** Mostly a picture (EKG trace, graph): saved and labelled, not read. */
+  graphic: boolean;
   /** dd.mm.yyyy */
   date?: string;
   doctor?: string;
@@ -40,6 +53,13 @@ function fold(text: string): string {
 const KIND_RULES: [DocKind, RegExp][] = [
   ['discharge', /otpusn[ae] list/],
   ['specialist_report', /izvestaj (lekara )?specijalist|specijalisticki izvestaj|specijalisticki pregled/],
+  // Records of a measurement. Checked before referral/lab, after reports that only mention them.
+  ['holter', /\bholter/],
+  ['ecg', /\b(ekg|elektrokardiogram|ecg)\b/],
+  ['spirometry', /spirometr|\bfev1\b|\bpletizmograf|difuzion/],
+  ['blood_gas', /gasn[ae] analiz|acido.?bazn|\bpao2\b|\bpco2\b/],
+  ['ultrasound', /ultrazvu|ehokardiograf|\beho\b|doppler|dopler/],
+  ['imaging', /\brtg\b|rendgen|radiograf|\bct\b|\bmsct\b|skener|magnetn|\bmr (glave|kicme|abdomena|srca)/],
   ['referral', /\buput\b|\buputni|uput za/],
   ['lab_result', /laborator|biohemij|krvna slika|hematolo|nalaz krvi|referentn/],
   ['prescription', /\brecept\b|lekarski recept/],
@@ -134,12 +154,20 @@ export function findMedicines(text: string): Medicine[] {
   return found;
 }
 
+// Records that are often only a trace or an image with a few printed numbers.
+const GRAPHIC_KINDS: DocKind[] = ['ecg', 'holter', 'spirometry', 'ultrasound', 'imaging'];
+
 export function parseDocument(text: string): ParsedDocument {
   const date = findDate(text);
   const doctor = findDoctor(text);
   const institution = findInstitution(text);
+  const conclusion = findConclusion(text);
+  const kind = detectKind(text);
   return {
-    kind: detectKind(text),
+    kind,
+    measurements: extractMeasurements(text),
+    ...(conclusion ? { conclusion } : {}),
+    graphic: GRAPHIC_KINDS.includes(kind) && isMostlyGraphic(text),
     ...(date ? { date } : {}),
     ...(doctor ? { doctor } : {}),
     ...(institution ? { institution } : {}),
@@ -156,6 +184,12 @@ const KIND_LABEL: Record<Lang, Record<DocKind, string>> = {
     referral: 'uput',
     prescription: 'recept',
     lab_result: 'laboratorijski nalaz',
+    ecg: 'EKG',
+    holter: 'Holter',
+    spirometry: 'spirometrija',
+    blood_gas: 'gasne analize krvi',
+    ultrasound: 'ultrazvuk',
+    imaging: 'snimak (RTG, CT, MR)',
     other: 'medicinski dokument',
   },
   en: {
@@ -164,12 +198,22 @@ const KIND_LABEL: Record<Lang, Record<DocKind, string>> = {
     referral: 'referral',
     prescription: 'prescription',
     lab_result: 'lab result',
+    ecg: 'ECG',
+    holter: 'Holter',
+    spirometry: 'spirometry',
+    blood_gas: 'blood gas analysis',
+    ultrasound: 'ultrasound',
+    imaging: 'imaging (X-ray, CT, MRI)',
     other: 'medical document',
   },
 };
 
 export function kindLabel(kind: DocKind, lang: Lang): string {
   return KIND_LABEL[lang][kind];
+}
+
+export function formatMeasurement(m: Measurement): string {
+  return `${m.label} ${m.value}${m.unit ? ` ${m.unit}` : ''}`;
 }
 
 export function formatMedicine(m: Medicine): string {
@@ -199,12 +243,16 @@ export function documentSummary(
     );
     return lines.join('\n');
   }
+  const graphicNote = sr
+    ? 'Ako je ovo grafički zapis (EKG kriva, grafikon, snimak), aplikacija ga ne čita i ne tumači – to radi lekar. Ako želite, u dokumentu (meni → Dokumenti) možete da zapišete pitanje za lekara.'
+    : 'If this is a graphic record (an ECG trace, a graph, a scan), the app does not read or interpret it – the doctor does. If you like, you can write down a question for the doctor in the document (menu → Documents).';
   if (!textFound) {
     lines.push(
       sr
-        ? 'Nisam uspela da pročitam tekst. Pokušajte da ga slikate oštrije, ravno i pri dobrom svetlu.'
-        : 'I could not read the text. Try a sharper photo, taken straight on and in good light.',
+        ? 'Nisam uspela da pročitam tekst. Ako je dokument sa tekstom, pokušajte da ga slikate oštrije, ravno i pri dobrom svetlu.'
+        : 'I could not read the text. If the document has text, try a sharper photo, taken straight on and in good light.',
     );
+    lines.push(graphicNote);
     return lines.join('\n');
   }
   lines.push(sr ? 'Ovo sam pročitala:' : 'This is what I read:');
@@ -216,6 +264,19 @@ export function documentSummary(
     lines.push(`• ${sr ? 'Lekovi' : 'Medicines'}:`);
     for (const m of doc.medicines) lines.push(`   – ${formatMedicine(m)}`);
   }
+  if (doc.measurements.length) {
+    lines.push(`• ${sr ? 'Pročitane vrednosti' : 'Values read'}:`);
+    for (const m of doc.measurements) lines.push(`   – ${formatMeasurement(m)}`);
+  }
+  if (doc.conclusion) lines.push(`• ${sr ? 'Zaključak lekara' : "Doctor's conclusion"}: „${doc.conclusion}“`);
+  if (doc.measurements.length || doc.conclusion) {
+    lines.push(
+      sr
+        ? 'Vrednosti i zaključak samo prepisujem kako su odštampani; šta znače objašnjava vaš lekar.'
+        : 'I only copy the values and conclusion as printed; your doctor explains what they mean.',
+    );
+  }
+  if (doc.graphic) lines.push(graphicNote);
   if (therapyCount > 0) {
     lines.push(
       sr

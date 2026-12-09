@@ -24,6 +24,8 @@ export interface StoredDocument {
   mimeType: string;
   /** Page images for a PDF, the file itself for an image. */
   previewPath: string | null;
+  /** A question for the doctor the user wrote down for this document. */
+  question: string;
   parsed: ParsedDocument;
   text: string;
   createdAt: string;
@@ -132,7 +134,7 @@ export async function addDocument(db: SQLiteDatabase, picked: PickedFile): Promi
     picked.name,
     mimeType,
     preview,
-    JSON.stringify({ medicines: parsed.medicines }),
+    JSON.stringify({}),
   );
   const doc = await getDocument(db, res.lastInsertRowId);
   if (!doc) throw new Error('Document was not saved');
@@ -140,8 +142,12 @@ export async function addDocument(db: SQLiteDatabase, picked: PickedFile): Promi
 }
 
 function fromRow(r: DocumentRow): StoredDocument {
-  const meta = r.meta_json ? (JSON.parse(r.meta_json) as Pick<ParsedDocument, 'medicines'>) : null;
+  const meta = r.meta_json ? (JSON.parse(r.meta_json) as { question?: string }) : {};
+  const text = r.extracted_text ?? '';
+  // Read again from the text, so documents added earlier also get what newer readers find.
+  const fresh = parseDocument(text);
   return {
+    question: meta.question ?? '',
     id: r.id,
     filePath: r.file_path,
     name: r.name ?? r.file_path.split('/').pop() ?? '',
@@ -149,13 +155,15 @@ function fromRow(r: DocumentRow): StoredDocument {
     previewPath: r.preview_path,
     text: r.extracted_text ?? '',
     createdAt: r.created_at,
-    parsed: {
-      kind: r.kind as ParsedDocument['kind'],
-      ...(r.issued_on ? { date: r.issued_on } : {}),
-      ...(r.doctor ? { doctor: r.doctor } : {}),
-      ...(r.institution ? { institution: r.institution } : {}),
-      medicines: meta?.medicines ?? [],
-    },
+    parsed: text.trim()
+      ? fresh
+      : {
+          ...fresh,
+          kind: r.kind as ParsedDocument['kind'],
+          ...(r.issued_on ? { date: r.issued_on } : {}),
+          ...(r.doctor ? { doctor: r.doctor } : {}),
+          ...(r.institution ? { institution: r.institution } : {}),
+        },
   };
 }
 
@@ -185,6 +193,13 @@ export function documentPages(doc: StoredDocument): string[] {
 
 function pageNumber(uri: string): number {
   return Number(uri.match(/page-(\d+)\.jpg$/)?.[1] ?? 0);
+}
+
+/** Saves the user's question for the doctor with the document. */
+export async function setDocumentQuestion(db: SQLiteDatabase, id: number, question: string): Promise<void> {
+  const row = await db.getFirstAsync<{ meta_json: string | null }>('SELECT meta_json FROM documents WHERE id = ?', id);
+  const meta = row?.meta_json ? (JSON.parse(row.meta_json) as Record<string, unknown>) : {};
+  await db.runAsync('UPDATE documents SET meta_json = ? WHERE id = ?', JSON.stringify({ ...meta, question }), id);
 }
 
 export async function deleteDocument(db: SQLiteDatabase, doc: StoredDocument): Promise<void> {

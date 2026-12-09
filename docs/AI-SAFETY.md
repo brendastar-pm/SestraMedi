@@ -14,3 +14,7 @@ posle preskočene doze po pravilima koja je lekar dao. Svaka promena terapije id
 
 Dve linije zaštite: `classify()` u `src/features/nurse/safety.ts` radi na telefonu pre svakog AI poziva,
 a `NURSE_SYSTEM_PROMPT_SR` u `prompt.ts` ponavlja ista pravila cloud modelu.
+
+Vrednosti iz nalaza (EKG, spirometrija, pritisak…) i zaključak lekara aplikacija samo prepisuje kako su odštampani.
+Ne poredi ih sa referentnim vrednostima, ne označava ih kao normalne ili odstupajuće i ne analizira krive,
+grafikone ni slike: to je tumačenje i radi ga lekar.
