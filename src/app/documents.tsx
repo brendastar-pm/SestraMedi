@@ -37,7 +37,7 @@ export default function DocumentsScreen() {
   }
 
   async function add(source: UploadSource) {
-    const docs = await upload(source, reload);
+    const docs = await upload(source, () => reload());
     // One document: open it. Several: they are all in the list.
     if (docs.length === 1) router.push({ pathname: '/document/[id]', params: { id: String(docs[0].id) } });
   }

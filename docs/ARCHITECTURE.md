@@ -12,6 +12,7 @@ Jedan paket na telefonu: chat je ulaz u sve, moduli rade lokalno, a dva cloud se
 | Raspored lekova i aktivnosti, preračun posle preskočene doze | telefon | faza 2 |
 | Kalendar telefona (expo-calendar) i alarmi (expo-notifications, `alarmClock` na Androidu) | telefon | faza 2 |
 | Upload dokumenata (kamera, galerija, PDF) i OCR (ML Kit, na telefonu); čitanje vrste, datuma, lekara, ustanove i lekova (`features/documents`) | telefon | faza 1: osnova (latinica; ćirilica i šifrovanje fajlova: TODO) |
+| Terapija iz dokumenata (lekovi, ishrana, aktivnost, praćenje, ostalo), svaka stavka vezana za dokument, lekara, datum i dijagnozu (doslovno); predlog dnevnog rasporeda samo po uputstvima lekara, fleksibilne stavke mogu da se pomere (`features/therapy`) | telefon | faza 1: osnova (pravila nad OCR tekstom; podsetnici/alarmi: TODO) |
 | AI objašnjenja | cloud model, samo redigovan tekst | faza 3 |
 | Šifrovana kopija | korisnikov Google Drive (appDataFolder) / iCloud | faza 4 |
 

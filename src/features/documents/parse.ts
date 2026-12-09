@@ -93,7 +93,7 @@ export function findInstitution(text: string): string | undefined {
 // A dose unit that is not part of a lab unit like "mg/dl" or "g/L".
 const DOSE_RE = /(\d+(?:[.,]\d+)?)\s?(mg|mcg|µg|ug|g|ml|ij|i\.j\.|iu)(?![\p{L}/])/iu;
 const SCHEDULE_RE =
-  /(\d\s?[x×]\s?\d+(?:[.,/]\d+)?(?:\s?(?:tbl|tableta|kaps|kapsula)\.?)?|(?:po\s)?\d\/\d\s?(?:tbl|tablete)?|ujutru|ujutro|u podne|uveče|uvece|pre spavanja|pre jela|posle jela|dnevno|nedeljno)/giu;
+  /(\d\s?[x×]\s?\d+(?:[.,/]\d+)?(?:\s?(?:tbl|tableta|kaps|kapsula)\.?)?|(?:po\s)?\d\/\d\s?(?:tbl|tablete)?|ujutru|ujutro|u podne|uveče|uvece|pre spavanja|pre jela|posle jela|natašte|nataste|dnevno|nedeljno|trajno)/giu;
 const PREFIX_RE = /^(?:th|terapija|tbl|tab|caps|kaps|sol|amp|gtt|rp)\.?:?\s*/i;
 const NOT_A_MEDICINE = /^(?:th|terapija|datum|dijagnoza|anamneza|nalaz|preporuka|kontrola|uput|dr)$/i;
 
@@ -182,9 +182,9 @@ export function formatMedicine(m: Medicine): string {
  */
 export function documentSummary(
   doc: ParsedDocument,
-  opts: { lang: Lang; name: string; textFound: boolean; unsupported?: boolean },
+  opts: { lang: Lang; name: string; textFound: boolean; unsupported?: boolean; therapyCount?: number },
 ): string {
-  const { lang, name, textFound, unsupported } = opts;
+  const { lang, name, textFound, unsupported, therapyCount = 0 } = opts;
   const sr = lang === 'sr';
   const lines: string[] = [
     sr
@@ -216,10 +216,17 @@ export function documentSummary(
     lines.push(`• ${sr ? 'Lekovi' : 'Medicines'}:`);
     for (const m of doc.medicines) lines.push(`   – ${formatMedicine(m)}`);
   }
+  if (therapyCount > 0) {
+    lines.push(
+      sr
+        ? `Stavke terapije iz dokumenta (${therapyCount}) upisala sam na stranicu „Terapija“, a predlog rasporeda je u „Dnevni raspored“. Raspored sledi samo uputstva lekara iz dokumenta.`
+        : `I added the therapy items from the document (${therapyCount}) to "Therapy", and a suggested schedule is in "Daily schedule". It follows only the doctor's written instructions.`,
+    );
+  }
   lines.push(
     sr
-      ? 'Proverite da li sam dobro pročitala. Ceo tekst je u meniju, pod „Dokumenti“. Objašnjenje izraza i raspored lekova iz dokumenta stižu u sledećem koraku.'
-      : 'Please check that I read it correctly. The full text is in the menu, under "Documents". Explaining terms and a medicine schedule from the document come next.',
+      ? 'Proverite da li sam dobro pročitala. Ceo tekst je u meniju, pod „Dokumenti“.'
+      : 'Please check that I read it correctly. The full text is in the menu, under "Documents".',
   );
   return lines.join('\n');
 }

@@ -39,6 +39,9 @@ function AppStack() {
       <Stack.Screen name="documents" options={{ title: t('section.documents') }} />
       <Stack.Screen name="document/[id]" options={{ title: t('document.title') }} />
       <Stack.Screen name="viewer/[id]" options={{ title: t('document.title') }} />
+      <Stack.Screen name="therapy/index" options={{ title: t('section.medications') }} />
+      <Stack.Screen name="therapy/[id]" options={{ title: t('section.medications') }} />
+      <Stack.Screen name="schedule" options={{ title: t('section.schedule') }} />
     </Stack>
   );
 }

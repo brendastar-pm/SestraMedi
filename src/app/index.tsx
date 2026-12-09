@@ -57,13 +57,14 @@ export default function ChatScreen() {
     await upload(source, showDocument);
   }
 
-  function showDocument(doc: StoredDocument) {
+  function showDocument(doc: StoredDocument, therapyCount: number) {
     const now = `${Date.now()}-${doc.id}`;
     const summary = documentSummary(doc.parsed, {
       lang,
       name: doc.name,
       textFound: doc.text.trim().length > 0,
       unsupported: !isReadable(doc.mimeType, doc.name),
+      therapyCount,
     });
     setMessages((m) => [
       ...m,

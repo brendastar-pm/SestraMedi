@@ -56,6 +56,29 @@ const MIGRATIONS: string[] = [
    ALTER TABLE documents ADD COLUMN mime_type TEXT;
    ALTER TABLE documents ADD COLUMN preview_path TEXT;
    ALTER TABLE documents ADD COLUMN meta_json TEXT;`,
+  `CREATE TABLE IF NOT EXISTS therapy_items (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     document_id INTEGER REFERENCES documents(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,
+     name TEXT NOT NULL,
+     dose TEXT,
+     instructions TEXT NOT NULL DEFAULT '',
+     source_line TEXT,
+     start_date TEXT,
+     doctor TEXT,
+     institution TEXT,
+     diagnosis TEXT,
+     needs_review INTEGER NOT NULL DEFAULT 0,
+     edited INTEGER NOT NULL DEFAULT 0,
+     stopped INTEGER NOT NULL DEFAULT 0,
+     shift_minutes INTEGER NOT NULL DEFAULT 0,
+     weekday INTEGER,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   ALTER TABLE documents ADD COLUMN therapy_read INTEGER NOT NULL DEFAULT 0;`,
+  // Re-read therapy with the improved reader (lab results skipped). Only test data existed then.
+  `DELETE FROM therapy_items WHERE edited = 0;
+   UPDATE documents SET therapy_read = 0;`,
 ];
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
@@ -92,7 +115,7 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
 /** GDPR art. 17: erase everything this app stores on the device. */
 export async function deleteAllData(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(
-    'DELETE FROM messages; DELETE FROM consents; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
+    'DELETE FROM messages; DELETE FROM consents; DELETE FROM therapy_items; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
   );
   deleteAllDocumentFiles();
   // TODO(phase 4): also delete cloud backup copies.

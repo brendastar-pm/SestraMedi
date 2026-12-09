@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
+import { addTherapyFromDocument } from '../therapy/store';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert } from 'react-native';
@@ -64,7 +65,7 @@ export function useDocumentUpload() {
 
   async function upload(
     source: UploadSource,
-    onSaved?: (doc: StoredDocument) => void,
+    onSaved?: (doc: StoredDocument, therapyCount: number) => void,
   ): Promise<StoredDocument[]> {
     const consents = await loadConsents(db);
     if (!consents.health_data) {
@@ -78,8 +79,9 @@ export function useDocumentUpload() {
       setProgress({ current: i + 1, total: files.length });
       try {
         const doc = await addDocument(db, file);
+        const therapyCount = await addTherapyFromDocument(db, doc.id);
         saved.push(doc);
-        onSaved?.(doc);
+        onSaved?.(doc, therapyCount);
       } catch (e) {
         console.warn('Saving document failed', e);
         failed += 1;

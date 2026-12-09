@@ -5,9 +5,9 @@ import type { StringKey } from '../i18n/strings';
 import { theme } from '../theme';
 
 const ITEMS: { label: StringKey; href: Href }[] = [
-  { label: 'section.schedule', href: '/section/schedule' },
+  { label: 'section.schedule', href: '/schedule' },
   { label: 'section.appointments', href: '/section/appointments' },
-  { label: 'section.medications', href: '/section/medications' },
+  { label: 'section.medications', href: '/therapy' },
   { label: 'section.reports', href: '/section/reports' },
   { label: 'section.documents', href: '/documents' },
   { label: 'section.privacy', href: '/privacy' },

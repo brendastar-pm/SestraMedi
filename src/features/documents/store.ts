@@ -190,6 +190,8 @@ function pageNumber(uri: string): number {
 export async function deleteDocument(db: SQLiteDatabase, doc: StoredDocument): Promise<void> {
   const folder = new File(doc.filePath).parentDirectory;
   if (folder.exists) folder.delete();
+  // Its therapy items go too: they would have no origin left.
+  await db.runAsync('DELETE FROM therapy_items WHERE document_id = ?', doc.id);
   await db.runAsync('DELETE FROM documents WHERE id = ?', doc.id);
 }
 

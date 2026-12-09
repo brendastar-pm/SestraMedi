@@ -46,6 +46,7 @@ export function AttachSheet({
             </View>
           </Pressable>
         ))}
+        <Text style={styles.hint}>{t('attach.multiHint')}</Text>
         <Pressable accessibilityRole="button" style={[styles.option, styles.cancel]} onPress={onClose}>
           <Text style={[styles.label, styles.cancelText]}>{t('cancel')}</Text>
         </Pressable>
