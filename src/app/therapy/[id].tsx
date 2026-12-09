@@ -1,9 +1,11 @@
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Icon } from '../../components/ui/Icon';
+import { Label } from '../../components/ui/Label';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../components/ui/Text';
-import { KIND_ICON, durationText, frequencyText, reasonText, rulesText } from '../../features/therapy/labels';
+import { KIND_ICON_NAME, durationText, frequencyText, reasonText, rulesText } from '../../features/therapy/labels';
 import {
   getTherapyItem,
   setTherapyChoice,
@@ -48,12 +50,14 @@ export default function TherapyItemScreen() {
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: t(`kind.${item.kind}` as StringKey) }} />
       <View style={styles.header}>
-        <Text style={styles.icon}>{KIND_ICON[item.kind]}</Text>
+        <View style={styles.icon}>
+          <Icon name={KIND_ICON_NAME[item.kind]} size={28} />
+        </View>
         <Text style={styles.title}>{[item.name, item.dose].filter(Boolean).join(' ')}</Text>
       </View>
 
-      {item.needsReview ? <Text style={styles.warning}>⚠️ {t('therapy.reviewHint')}</Text> : null}
-      {item.edited ? <Text style={styles.muted}>✏️ {t('therapy.edited')}</Text> : null}
+      {item.needsReview ? <Label icon="alert" style={styles.warning}>{t('therapy.reviewHint')}</Label> : null}
+      {item.edited ? <Label icon="edit" style={styles.muted}>{t('therapy.edited')}</Label> : null}
 
       {editing ? (
         <View style={styles.card}>
@@ -77,7 +81,7 @@ export default function TherapyItemScreen() {
           <Info label={t('therapy.rules')} value={rulesText(item, t)} />
           <Info label={t('therapy.duration')} value={durationText(item, t)} />
           <Button
-            label={`✏️ ${t('therapy.edit')}`}
+            label={t('therapy.edit')}
             secondary
             onPress={() => {
               setForm({ name: item.name, dose: item.dose ?? '', instructions: item.instructions });
@@ -144,7 +148,7 @@ export default function TherapyItemScreen() {
             onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(item.documentId) } })}
             style={styles.docLink}
           >
-            <Text style={styles.link}>📄 {item.documentName ?? t('therapy.openDocument')}</Text>
+            <Label icon="doc" style={styles.link}>{item.documentName ?? t('therapy.openDocument')}</Label>
           </Pressable>
         ) : null}
         <Info label={t('therapy.prescriber')} value={item.doctor ?? '—'} />
@@ -208,12 +212,19 @@ function Button(props: { label: string; onPress: () => void; secondary?: boolean
 const styles = StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.md, paddingBottom: theme.space.lg * 2 },
   header: { flexDirection: 'row', alignItems: 'center', gap: theme.space.md },
-  icon: { fontSize: 36 },
+  icon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: theme.color.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   title: { flex: 1, fontSize: theme.font.title, fontWeight: '700', color: theme.color.text },
   warning: {
     fontSize: theme.font.small,
-    color: '#6B4E00',
-    backgroundColor: '#FDF0C8',
+    color: theme.color.attentionText,
+    backgroundColor: theme.color.attentionBg,
     padding: theme.space.md,
     borderRadius: theme.radius,
   },

@@ -100,7 +100,7 @@ export default function QuestionsScreen() {
         options={[
           { value: '*', label: t('reports.all') },
           ...TOPICS.map((tp) => ({ value: tp, label: t(`topic.${tp}`) })),
-          ...subjects.map((s) => ({ value: `@${s}`, label: `💊 ${s}` })),
+          ...subjects.map((s) => ({ value: `@${s}`, label: s })),
         ]}
         selected={[filter.subject ? `@${filter.subject}` : (filter.topic ?? '*')]}
         onToggle={(v) => {

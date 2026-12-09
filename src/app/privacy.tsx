@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Label } from '../components/ui/Label';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '../components/ui/Text';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -86,7 +87,7 @@ export default function PrivacyScreen() {
             Alert.alert(t('privacy.modelDeleted'));
           }}
         >
-          <Text style={styles.label}>🗑 {t('privacy.modelDelete')}</Text>
+          <Label icon="trash" style={styles.label}>{t('privacy.modelDelete')}</Label>
         </Pressable>
       ) : null}
 

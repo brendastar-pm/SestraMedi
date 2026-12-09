@@ -99,7 +99,7 @@ export default function ReportsScreen() {
             <Text style={styles.date}>
               {r.date
                 ? `${r.date.date}. (${t(r.date.source === 'taken' ? 'reports.taken' : 'reports.issued')})`
-                : `⚠️ ${t('reports.noDate')}`}
+                : t('reports.noDate')}
             </Text>
             <Text style={styles.meta}>
               {[r.doc.parsed.doctor, r.doc.name, t('reports.values').replace('{n}', String(r.values.length))]
@@ -199,14 +199,14 @@ const styles = StyleSheet.create({
   kind: { fontSize: theme.font.body, fontWeight: '700', color: theme.color.text },
   date: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
   meta: { fontSize: theme.font.small, color: theme.color.textMuted },
-  flagBox: { backgroundColor: '#FDF0C8', borderRadius: 12, padding: theme.space.sm, gap: 2, marginTop: 4 },
-  flagTitle: { fontSize: theme.font.small, color: '#6B4E00', fontWeight: '700' },
-  flagText: { fontSize: theme.font.small, color: '#3D2D00' },
+  flagBox: { backgroundColor: theme.color.attentionBg, borderRadius: 12, padding: theme.space.sm, gap: 2, marginTop: 4 },
+  flagTitle: { fontSize: theme.font.small, color: theme.color.attentionText, fontWeight: '700' },
+  flagText: { fontSize: theme.font.small, color: theme.color.attentionText },
   trend: { gap: theme.space.sm },
   warn: {
     fontSize: theme.font.small,
-    color: '#6B4E00',
-    backgroundColor: '#FDF0C8',
+    color: theme.color.attentionText,
+    backgroundColor: theme.color.attentionBg,
     padding: theme.space.sm,
     borderRadius: 12,
   },

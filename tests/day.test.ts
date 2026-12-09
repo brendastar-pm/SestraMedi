@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appliesOn, dayPlan, dayTitle, weekOf, weekTitle } from '../src/features/therapy/day.ts';
+import { appliesOn, dayPlan, dayTitle, partOfDay, weekOf, weekTitle } from '../src/features/therapy/day.ts';
 import { readInstructions, type Plan } from '../src/features/therapy/schedule.ts';
 
 function item(id: number, instructions: string, plan: Partial<Plan>, startDate: string | null = '01.12.2026') {
@@ -68,4 +68,15 @@ test('week and titles', () => {
   assert.equal(dayTitle(new Date(2026, 11, 9), 'en'), 'Wednesday, 9 December 2026');
   assert.equal(weekTitle(new Date(2026, 11, 9), 'sr'), '7–13. decembar 2026.');
   assert.equal(weekTitle(new Date(2026, 11, 30), 'sr'), '28. decembar – 3. januar 2027.');
+});
+
+test('times are grouped into morning, noon and evening', () => {
+  assert.deepEqual(['06:30', '11:59', '12:00', '16:59', '17:00', '23:00'].map(partOfDay), [
+    'morning',
+    'morning',
+    'noon',
+    'noon',
+    'evening',
+    'evening',
+  ]);
 });

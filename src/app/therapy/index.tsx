@@ -4,6 +4,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../components/ui/Text';
 import { Chips } from '../../components/Chips';
+import { Badge } from '../../components/ui/Badge';
+import { Icon } from '../../components/ui/Icon';
 import { fold, type TherapyKind } from '../../features/therapy/extract';
 import {
   EMPTY_FILTER,
@@ -13,7 +15,7 @@ import {
   type Period,
   type TherapyFilter,
 } from '../../features/therapy/filters';
-import { KIND_ICON, frequencyText } from '../../features/therapy/labels';
+import { KIND_ICON_NAME, frequencyText } from '../../features/therapy/labels';
 import { duplicateNames, weekdayOf } from '../../features/therapy/schedule';
 import { listTherapy, readTherapyFromNewDocuments, type TherapyItem } from '../../features/therapy/store';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -83,7 +85,7 @@ export default function TherapyScreen() {
           <Text style={styles.label}>{t('filter.kind')}</Text>
           <Chips
             wrap
-            options={KINDS.map((k) => ({ value: k, label: `${KIND_ICON[k]} ${t(`kind.${k}` as StringKey)}` }))}
+            options={KINDS.map((k) => ({ value: k, label: t(`kind.${k}` as StringKey) }))}
             selected={filter.kinds}
             onToggle={(k) => setFilter({ ...filter, kinds: toggle(filter.kinds, k) })}
           />
@@ -160,7 +162,9 @@ function Row({ item, duplicate, times }: { item: TherapyItem; duplicate: boolean
       style={[styles.card, !item.active && styles.ended]}
       onPress={() => router.push({ pathname: '/therapy/[id]', params: { id: String(item.id) } })}
     >
-      <Text style={styles.icon}>{KIND_ICON[item.kind]}</Text>
+      <View style={styles.icon}>
+        <Icon name={KIND_ICON_NAME[item.kind]} />
+      </View>
       <View style={styles.body}>
         <Text style={styles.name}>
           {times && item.plan.times.length ? `${item.plan.times.join(', ')}  ` : ''}
@@ -172,70 +176,73 @@ function Row({ item, duplicate, times }: { item: TherapyItem; duplicate: boolean
           <Text style={styles.detail}>{t(`kind.${item.kind}`)}</Text>
         )}
         {origin ? <Text style={styles.origin}>{origin}</Text> : null}
-        <View style={styles.badges}>
-          {item.needsReview ? <Text style={[styles.badge, styles.review]}>⚠️ {t('therapy.review')}</Text> : null}
-          {duplicate ? <Text style={[styles.badge, styles.review]}>⚠️ {t('therapy.duplicate')}</Text> : null}
-        </View>
+        {item.needsReview || duplicate ? (
+          <View style={styles.badges}>
+            {item.needsReview ? <Badge icon="alert" tone="attention" label={t('therapy.review')} /> : null}
+            {duplicate ? <Badge icon="alert" tone="attention" label={t('therapy.duplicate')} /> : null}
+          </View>
+        ) : null}
       </View>
-      <Text style={styles.chevron}>›</Text>
+      <Icon name="chevron" size={20} color={theme.color.textMuted} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   filterButton: {
-    minHeight: theme.touch,
-    borderRadius: theme.radius,
-    borderWidth: 1.5,
-    borderColor: theme.color.primary,
+    minHeight: theme.touchMin,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: theme.color.text,
+    backgroundColor: theme.color.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterButtonText: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
+  filterButtonText: { fontSize: 17, color: theme.color.text, fontWeight: '800' },
   filters: {
     gap: theme.space.xs,
     padding: theme.space.md,
-    borderRadius: theme.radius,
+    borderRadius: theme.radii.card,
     backgroundColor: theme.color.surface,
   },
-  label: { fontSize: theme.font.small, color: theme.color.textMuted, marginTop: theme.space.xs },
+  label: { ...theme.type.label, color: theme.color.textMuted, marginTop: theme.space.sm },
   input: {
-    minHeight: theme.touch,
+    height: 48,
     borderWidth: 1,
     borderColor: theme.color.border,
-    borderRadius: 12,
+    borderRadius: 24,
     paddingHorizontal: theme.space.md,
-    fontSize: theme.font.body,
+    fontSize: 17,
     color: theme.color.text,
+    backgroundColor: theme.color.background,
   },
   day: { gap: theme.space.sm },
-  page: { padding: theme.space.md, gap: theme.space.sm },
-  note: { fontSize: theme.font.small, color: theme.color.textMuted },
-  empty: { fontSize: theme.font.body, color: theme.color.text, marginTop: theme.space.md },
-  heading: { fontSize: theme.font.title, color: theme.color.text, fontWeight: '600', marginTop: theme.space.md },
+  page: { padding: theme.space.md, gap: theme.space.gap, paddingBottom: theme.space.xl },
+  note: { ...theme.type.small, fontWeight: '400', color: theme.color.textMuted },
+  empty: { ...theme.type.body, color: theme.color.text, marginTop: theme.space.md },
+  heading: { ...theme.type.title, color: theme.color.text, marginTop: theme.space.sm },
   card: {
     minHeight: theme.touch + 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.space.md,
-    padding: theme.space.md,
-    borderRadius: theme.radius,
+    gap: theme.space.gap,
+    paddingVertical: 14,
+    paddingHorizontal: theme.space.md,
+    borderRadius: theme.radii.card,
     backgroundColor: theme.color.surface,
   },
   ended: { opacity: 0.6 },
-  icon: { fontSize: 30 },
-  body: { flex: 1, gap: 2 },
-  name: { fontSize: theme.font.body, color: theme.color.text, fontWeight: '600' },
-  detail: { fontSize: theme.font.small, color: theme.color.text },
-  origin: { fontSize: theme.font.small, color: theme.color.textMuted },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.xs },
-  badge: {
-    fontSize: theme.font.small - 1,
-    paddingHorizontal: theme.space.sm,
-    paddingVertical: 2,
-    borderRadius: 8,
-    overflow: 'hidden',
+  icon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.color.background,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  review: { backgroundColor: '#FDF0C8', color: '#6B4E00' },
-  chevron: { fontSize: 32, color: theme.color.textMuted },
+  body: { flex: 1, gap: 2, minWidth: 0 },
+  name: { ...theme.type.strong, color: theme.color.text },
+  detail: { fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
+  origin: { fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.xs, paddingTop: 4 },
 });

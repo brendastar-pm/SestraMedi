@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Icon } from '../components/ui/Icon';
 import { Text, TextInput } from '../components/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AttachSheet } from '../components/AttachSheet';
@@ -66,7 +67,7 @@ export default function ChatScreen() {
   function describe(a: AppointmentDraft): string {
     const s = specialtyByKey(a.specialty);
     return [
-      `📅 ${a.date}.${a.time ? ` ${t('appt.at')} ${a.time}` : ''}`,
+      `${a.date}.${a.time ? ` ${t('appt.at')} ${a.time}` : ''}`,
       [a.doctor, s ? (lang === 'sr' ? s.sr : s.en) : null].filter(Boolean).join(', '),
       a.institution ?? '',
     ]
@@ -89,7 +90,7 @@ export default function ChatScreen() {
     });
     setMessages((m) => [
       ...m,
-      { id: `d${now}`, author: 'user', body: `📄 ${doc.name}`, doc: { id: doc.id, preview: doc.previewPath } },
+      { id: `d${now}`, author: 'user', body: doc.name, doc: { id: doc.id, preview: doc.previewPath } },
       { id: `s${now}`, author: 'nurse', body: summary },
     ]);
   }
@@ -163,7 +164,11 @@ export default function ChatScreen() {
                     style={styles.cardLink}
                     onPress={() => router.push('/appointments')}
                   >
-                    <Text style={[styles.bubbleText, styles.linkText]}>✓ {t('appt.chatSaved')} ›</Text>
+                    <View style={styles.row}>
+                      <Icon name="check" color={theme.color.success} />
+                      <Text style={[styles.bubbleText, styles.linkText]}>{t('appt.chatSaved')}</Text>
+                      <Icon name="chevron" size={20} color={theme.color.primary} />
+                    </View>
                   </Pressable>
                 ) : null}
               </View>
@@ -186,33 +191,33 @@ export default function ChatScreen() {
       />
       <AttachSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} onPick={attach} />
       <View style={[styles.composer, { paddingBottom: insets.bottom + theme.space.sm }]}>
-        {/* TODO(phase 1): voice recording. */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('attach')}
           disabled={busy}
           onPress={() => setSheetOpen(true)}
-          style={styles.iconButton}
+          style={styles.camera}
         >
-          <Text style={styles.icon}>📎</Text>
+          <Icon name="camera" />
         </Pressable>
         <TextInput
           style={styles.input}
           value={draft}
           onChangeText={setDraft}
           placeholder={t('chatPlaceholder')}
+          placeholderTextColor={theme.color.textMuted}
           onSubmitEditing={send}
           returnKeyType="send"
         />
-        {draft ? (
-          <Pressable accessibilityLabel={t('send')} onPress={send} style={[styles.iconButton, styles.primary]}>
-            <Text style={[styles.icon, { color: theme.color.onPrimary }]}>➤</Text>
-          </Pressable>
-        ) : (
-          <Pressable accessibilityLabel={t('voice')} style={[styles.iconButton, styles.primary]}>
-            <Text style={styles.icon}>🎤</Text>
-          </Pressable>
-        )}
+        {/* TODO(phase 1): voice messages. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={draft ? t('send') : t('voice')}
+          onPress={draft ? send : undefined}
+          style={styles.mic}
+        >
+          <Icon name={draft ? 'send' : 'mic'} size={26} color={theme.color.onPrimary} />
+        </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
@@ -220,33 +225,39 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  list: { padding: theme.space.md, gap: theme.space.sm },
-  bubble: { maxWidth: '85%', padding: theme.space.md, borderRadius: theme.radius },
-  nurse: { alignSelf: 'flex-start', backgroundColor: theme.color.nurseBubble },
-  user: { alignSelf: 'flex-end', backgroundColor: theme.color.userBubble },
+  list: { padding: theme.space.md, gap: theme.space.gap },
+  bubble: { maxWidth: '82%', paddingVertical: 12, paddingHorizontal: 16 },
+  nurse: {
+    alignSelf: 'flex-start',
+    backgroundColor: theme.color.nurseBubble,
+    borderRadius: 20,
+    borderBottomLeftRadius: 6,
+  },
+  user: { alignSelf: 'flex-end', backgroundColor: theme.color.userBubble, borderRadius: 20, borderBottomRightRadius: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
-  thumb: { width: 200, height: 150, borderRadius: theme.radius / 2, marginBottom: theme.space.sm },
-  bubbleText: { fontSize: theme.font.body, color: theme.color.text, lineHeight: 28 },
-  card: { gap: theme.space.sm, maxWidth: '92%' },
-  bold: { fontWeight: '700' },
+  thumb: { width: 200, height: 150, borderRadius: theme.radii.thumb, marginBottom: theme.space.sm },
+  bubbleText: { ...theme.type.body, color: theme.color.text },
+  card: { gap: theme.space.gap, maxWidth: '92%' },
+  bold: { fontWeight: '800' },
   cardRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm },
   cardButton: {
-    minHeight: theme.touch,
-    paddingHorizontal: theme.space.md,
-    borderRadius: theme.radius,
+    minHeight: 52,
+    paddingHorizontal: 20,
+    borderRadius: 26,
     borderWidth: 2,
-    borderColor: theme.color.primary,
+    borderColor: theme.color.text,
+    backgroundColor: theme.color.surface,
     justifyContent: 'center',
   },
-  cardButtonText: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
-  cardLink: { minHeight: theme.touch, justifyContent: 'center' },
-  linkText: { color: theme.color.primary, fontWeight: '600' },
+  cardButtonText: { fontSize: 18, color: theme.color.text, fontWeight: '800' },
+  cardLink: { minHeight: theme.touchMin, justifyContent: 'center' },
+  linkText: { color: theme.color.primary, fontWeight: '800' },
   composer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.space.sm,
-    paddingHorizontal: theme.space.sm,
-    paddingTop: theme.space.sm,
+    paddingHorizontal: theme.space.gap,
+    paddingTop: 10,
     backgroundColor: theme.color.surface,
     borderTopWidth: 1,
     borderTopColor: theme.color.border,
@@ -254,20 +265,30 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
-    minHeight: theme.touch,
-    fontSize: theme.font.body,
+    height: 48,
+    fontSize: 17,
     paddingHorizontal: theme.space.md,
-    borderRadius: theme.radius,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: theme.color.border,
     backgroundColor: theme.color.background,
     color: theme.color.text,
   },
-  iconButton: {
-    width: theme.touch,
-    height: theme.touch,
-    borderRadius: theme.touch / 2,
+  camera: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: theme.color.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primary: { backgroundColor: theme.color.primary },
-  icon: { fontSize: 26 },
+  mic: {
+    width: theme.touch,
+    height: theme.touch,
+    borderRadius: theme.touch / 2,
+    backgroundColor: theme.color.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primary: { backgroundColor: theme.color.primary, borderColor: theme.color.primary },
 });

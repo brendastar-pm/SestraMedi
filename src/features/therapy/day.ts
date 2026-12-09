@@ -139,3 +139,11 @@ export function weekTitle(d: Date, lang: 'sr' | 'en'): string {
     ? `${mon.getDate()}–${sun.getDate()} ${M[sun.getMonth()]} ${sun.getFullYear()}`
     : `${mon.getDate()} ${M[mon.getMonth()]} – ${sun.getDate()} ${M[sun.getMonth()]} ${sun.getFullYear()}`;
 }
+
+export type DayPart = 'morning' | 'noon' | 'evening';
+
+/** Groups a time of day the way the "Danas" screen shows it: morning, noon, evening. */
+export function partOfDay(time: string): DayPart {
+  const h = Number(time.slice(0, 2));
+  return h < 12 ? 'morning' : h < 17 ? 'noon' : 'evening';
+}

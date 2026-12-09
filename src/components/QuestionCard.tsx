@@ -5,6 +5,7 @@ import {
   useAudioPlayerStatus,
   useAudioStream,
 } from 'expo-audio';
+import { Label } from './ui/Label';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
@@ -114,9 +115,9 @@ export function QuestionCard({ q, onChange, visitId, visitLabel }: Props) {
           style={styles.source}
           onPress={() => router.push({ pathname: '/appointments/[id]', params: { id: String(visitLabel.id) } })}
         >
-          <Text style={styles.link}>
-            🩺 {t('questions.atVisit')}: {visitLabel.label} ›
-          </Text>
+          <Label icon="stethoscope" style={styles.link}>
+            {t('questions.atVisit')}: {visitLabel.label}
+          </Label>
         </Pressable>
       ) : null}
 
@@ -124,7 +125,7 @@ export function QuestionCard({ q, onChange, visitId, visitLabel }: Props) {
       {q.answer && notes === null ? (
         <Text style={styles.answer}>
           <Text style={styles.bold}>
-            ✍️ {t('questions.notes')}
+            {t('questions.notes')}
             {q.answeredAt ? ` (${formatCreated(q.answeredAt)})` : ''}:{' '}
           </Text>
           {q.answer}
@@ -191,12 +192,12 @@ export function QuestionCard({ q, onChange, visitId, visitLabel }: Props) {
       ) : (
         <View style={styles.row}>
           <Pressable accessibilityRole="button" style={[styles.small, styles.primary]} onPress={startRecording}>
-            <Text style={[styles.smallText, styles.primaryText]}>
-              🎙 {q.audioPath ? t('rec.again') : t('rec.record')}
-            </Text>
+            <Label icon="mic" style={[styles.smallText, styles.primaryText]}>
+              {q.audioPath ? t('rec.again') : t('rec.record')}
+            </Label>
           </Pressable>
           <Pressable accessibilityRole="button" style={styles.small} onPress={() => setNotes(q.answer ?? '')}>
-            <Text style={styles.smallText}>✍️ {q.answer ? t('questions.editNotes') : t('questions.writeNotes')}</Text>
+            <Label icon="edit" style={styles.smallText}>{q.answer ? t('questions.editNotes') : t('questions.writeNotes')}</Label>
           </Pressable>
         </View>
       )}
@@ -306,7 +307,7 @@ function Recorder({ onCancel, onSaved }: { onCancel: () => void; onSaved: (uri: 
     <View style={styles.recorder}>
       <Text style={styles.meta}>{t('rec.hint')}</Text>
       {denied ? <Text style={styles.error}>{t('rec.denied')}</Text> : null}
-      {started ? <Text style={styles.timer}>🔴 {mmss(elapsed)}</Text> : null}
+      {started ? <Label icon="record" color={theme.color.danger} style={styles.timer}>{mmss(elapsed)}</Label> : null}
       <View style={styles.row}>
         <Pressable accessibilityRole="button" style={styles.small} onPress={cancel}>
           <Text style={styles.smallText}>{t('cancel')}</Text>
@@ -317,7 +318,7 @@ function Recorder({ onCancel, onSaved }: { onCancel: () => void; onSaved: (uri: 
           </Pressable>
         ) : (
           <Pressable accessibilityRole="button" style={[styles.small, styles.stop]} onPress={start}>
-            <Text style={[styles.smallText, styles.primaryText]}>🔴 {t('rec.start')}</Text>
+            <Label icon="record" color={theme.color.danger} style={[styles.smallText, styles.primaryText]}>{t('rec.start')}</Label>
           </Pressable>
         )}
       </View>
@@ -336,14 +337,14 @@ function Playback({ path, seconds, onDelete }: { path: string; seconds: number; 
       <View style={styles.playback}>
         <Text style={styles.error}>{t('rec.missing')}</Text>
         <Pressable accessibilityRole="button" style={styles.small} onPress={onDelete}>
-          <Text style={styles.smallText}>🗑 {t('rec.delete')}</Text>
+          <Label icon="trash" style={styles.smallText}>{t('rec.delete')}</Label>
         </Pressable>
       </View>
     );
   return (
     <View style={styles.playback}>
       <Text style={styles.answer}>
-        <Text style={styles.bold}>🎙 {t('rec.answer')}: </Text>
+        <Label icon="mic" style={styles.bold}>{t('rec.answer')}: </Label>
         {status.playing ? `${mmss(status.currentTime)} / ${mmss(total)}` : mmss(total)}
       </Text>
       <View style={styles.row}>
@@ -365,7 +366,7 @@ function Playback({ path, seconds, onDelete }: { path: string; seconds: number; 
           </Text>
         </Pressable>
         <Pressable accessibilityRole="button" style={styles.small} onPress={onDelete}>
-          <Text style={styles.smallText}>🗑 {t('rec.delete')}</Text>
+          <Label icon="trash" style={styles.smallText}>{t('rec.delete')}</Label>
         </Pressable>
       </View>
     </View>
@@ -388,7 +389,7 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
   error: { fontSize: theme.font.small, color: theme.color.danger },
   timer: { fontSize: theme.font.title, fontWeight: '700', color: theme.color.text },
-  recorder: { gap: theme.space.sm, padding: theme.space.sm, borderRadius: 12, backgroundColor: '#FDF1F0' },
+  recorder: { gap: theme.space.sm, padding: theme.space.sm, borderRadius: 12, backgroundColor: theme.color.errorBg },
   playback: { gap: theme.space.sm },
   row: { flexDirection: 'row', gap: theme.space.sm, flexWrap: 'wrap' },
   input: {

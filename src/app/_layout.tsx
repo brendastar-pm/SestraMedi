@@ -3,7 +3,8 @@ import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { useEffect } from 'react';
-import { AppState, Pressable } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
+import { AmivaMark, Icon } from '../components/ui/Icon';
 import { Text } from '../components/ui/Text';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DB_NAME, initDatabase } from '../data/db';
@@ -18,10 +19,46 @@ function MenuButton() {
       accessibilityRole="button"
       accessibilityLabel={t('menu')}
       onPress={() => router.push('/menu')}
-      style={{ minWidth: theme.touch, minHeight: theme.touch, justifyContent: 'center', alignItems: 'center' }}
+      style={{ minWidth: theme.touchMin, minHeight: theme.touchMin, justifyContent: 'center', alignItems: 'center' }}
     >
-      <Text style={{ fontSize: 30, color: theme.color.onPrimary }}>☰</Text>
+      <Icon name="menu" size={26} />
     </Pressable>
+  );
+}
+
+/** The calm chat header: Mila's initial, her name and role, the Amiva mark. */
+function MilaTitle() {
+  const { t } = useI18n();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View
+        style={{
+          width: 44,
+          height: 44,
+          borderRadius: 22,
+          backgroundColor: theme.color.tabActiveBg,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ fontSize: 19, fontWeight: '800', color: theme.color.primary }}>M</Text>
+      </View>
+      <View>
+        <Text style={{ fontSize: 19, fontWeight: '800', color: theme.color.text, lineHeight: 23 }}>Mila</Text>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: theme.color.textMuted, lineHeight: 17 }}>
+          {t('chat.assistant')}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function ChatHeaderRight() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <AmivaMark size={30} />
+      <MenuButton />
+    </View>
   );
 }
 
@@ -62,17 +99,21 @@ function AppStack() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: theme.color.primary },
-        headerTintColor: theme.color.onPrimary,
-        headerTitleStyle: { fontSize: theme.font.title, fontFamily: theme.fontFamily, fontWeight: '700' },
+        headerStyle: { backgroundColor: theme.color.surface },
+        headerTintColor: theme.color.text,
+        headerShadowVisible: false,
+        headerTitleStyle: { fontSize: 20, fontFamily: theme.fontFamily, fontWeight: '800' },
         contentStyle: { backgroundColor: theme.color.background },
       }}
     >
-      <Stack.Screen name="index" options={{ title: t('appName'), headerRight: () => <MenuButton /> }} />
+      <Stack.Screen
+        name="index"
+        options={{ title: t('appName'), headerTitle: () => <MilaTitle />, headerRight: () => <ChatHeaderRight /> }}
+      />
       <Stack.Screen name="menu" options={{ title: t('menu'), presentation: 'modal' }} />
       <Stack.Screen name="privacy" options={{ title: t('section.privacy') }} />
       <Stack.Screen name="language" options={{ title: t('section.language') }} />
-      <Stack.Screen name="documents" options={{ title: t('section.documents') }} />
+      <Stack.Screen name="documents" options={{ title: t('docs.title') }} />
       <Stack.Screen name="document/[id]" options={{ title: t('document.title') }} />
       <Stack.Screen name="viewer/[id]" options={{ title: t('document.title') }} />
       <Stack.Screen name="therapy/index" options={{ title: t('section.medications') }} />
@@ -92,7 +133,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <SQLiteProvider databaseName={DB_NAME} onInit={initDatabase}>
         <I18nProvider>
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <AppStack />
           <Reminders />
         </I18nProvider>

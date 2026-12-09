@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius,
     overflow: 'hidden',
   },
-  band: { position: 'absolute', left: 0, right: 0, backgroundColor: '#E6F2EF' },
+  band: { position: 'absolute', left: 0, right: 0, backgroundColor: theme.color.tabActiveBg },
   line: { position: 'absolute', height: 3, backgroundColor: theme.color.primary },
   dot: {
     alignSelf: 'center',
