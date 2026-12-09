@@ -15,6 +15,7 @@ Osnov obrade je izričita saglasnost, posebno za svaku svrhu. Sve je isključeno
 | Termini i ispravke roka važenja uputa čuvaju se u šifrovanoj bazi. „Otvori u mapama“ šalje Google mapama samo naziv i adresu ustanove, i to tek posle dodira i obaveštenja | 5, 13 | `features/appointments` | 1 |
 | Glasovni snimci odgovora lekara: mikrofon se traži tek kad korisnik pokrene snimanje, uz podsetnik da pita lekara za pristanak; snimak je samo u privatnoj fascikli aplikacije, ne šalje se i ne pretvara u tekst; briše se sa pitanjem, sa dokumentom iz kog je pitanje nastalo i pri brisanju svih podataka | 5, 6, 17 | `features/questions/recordings.ts` | 1 |
 | Podsetnici za terapiju: lokalna obaveštenja zakazana na telefonu (Android alarm clock), bez push servera; tekst sadrži naziv i dozu leka, na zaključanom ekranu sakriven (PRIVATE) | 5, 25 | `features/therapy/notify.ts` | 1 |
+| Tekst iz snimljenog odgovora: pravi se na telefonu (whisper.cpp, model `ggml-base-q5_1`, ~57 MB); snimak i tekst ne napuštaju telefon. Jedini mrežni zahtev je jednokratno preuzimanje modela sa zvanične stranice whisper.cpp modela (Hugging Face), tek posle potvrde korisnika, uz proveru SHA-256; zahtev ne sadrži nikakve podatke korisnika. Tekst se briše sa snimkom, pitanjem i „Obriši sve podatke“; model se briše na stranici Privatnost | 5, 9, 25 | `features/questions/whisper.ts` | 1 |
 | Ispravka pogrešno pročitanih podataka | 16 | | 1 |
 | Rok čuvanja i automatsko brisanje | 5(1)(e) | | 2 |
 | Dnevnik slanja van telefona | 5(2), 15 | tabela `disclosure_log` | 3 |

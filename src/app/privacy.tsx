@@ -2,7 +2,15 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { deleteAllData } from '../data/db';
-import { DEFAULT_CONSENTS, PURPOSES, loadConsents, setConsent, type Consents, type Purpose } from '../features/privacy/consent';
+import { deleteModel, MODEL_MB, modelReady } from '../features/questions/whisper';
+import {
+  DEFAULT_CONSENTS,
+  PURPOSES,
+  loadConsents,
+  setConsent,
+  type Consents,
+  type Purpose,
+} from '../features/privacy/consent';
 import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
 import { theme } from '../theme';
@@ -12,6 +20,7 @@ export default function PrivacyScreen() {
   const db = useSQLiteContext();
   const { t } = useI18n();
   const [consents, setConsents] = useState<Consents>(DEFAULT_CONSENTS);
+  const [hasModel, setHasModel] = useState(() => modelReady());
 
   useEffect(() => {
     loadConsents(db).then(setConsents);
@@ -48,7 +57,11 @@ export default function PrivacyScreen() {
       {PURPOSES.map((p) => (
         <View key={p} style={styles.row}>
           <Text style={styles.label}>{t(`consent.${p}` as StringKey)}</Text>
-          <Switch value={consents[p]} onValueChange={(v) => toggle(p, v)} accessibilityLabel={t(`consent.${p}` as StringKey)} />
+          <Switch
+            value={consents[p]}
+            onValueChange={(v) => toggle(p, v)}
+            accessibilityLabel={t(`consent.${p}` as StringKey)}
+          />
         </View>
       ))}
 
@@ -58,6 +71,24 @@ export default function PrivacyScreen() {
           <Text style={styles.label}>{t(a)}</Text>
         </Pressable>
       ))}
+      <Text style={styles.heading}>{t('privacy.model')}</Text>
+      <Text style={styles.intro}>
+        {hasModel ? t('privacy.modelOn').replace('{mb}', String(MODEL_MB)) : t('privacy.modelOff')}
+      </Text>
+      {hasModel ? (
+        <Pressable
+          style={styles.row}
+          accessibilityRole="button"
+          onPress={async () => {
+            await deleteModel();
+            setHasModel(modelReady());
+            Alert.alert(t('privacy.modelDeleted'));
+          }}
+        >
+          <Text style={styles.label}>🗑 {t('privacy.modelDelete')}</Text>
+        </Pressable>
+      ) : null}
+
       <Pressable style={[styles.row, styles.danger]} accessibilityRole="button" onPress={confirmDelete}>
         <Text style={[styles.label, { color: theme.color.danger }]}>{t('privacy.deleteAll')}</Text>
       </Pressable>

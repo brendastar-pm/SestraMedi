@@ -127,6 +127,9 @@ const MIGRATIONS: string[] = [
    ALTER TABLE questions ADD COLUMN appointment_id INTEGER;
    ALTER TABLE questions ADD COLUMN audio_path TEXT;
    ALTER TABLE questions ADD COLUMN audio_seconds INTEGER;`,
+  // 9: text made on the phone from the recorded answer (editable), and when.
+  `ALTER TABLE questions ADD COLUMN transcript TEXT;
+   ALTER TABLE questions ADD COLUMN transcript_at TEXT;`,
 ];
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {

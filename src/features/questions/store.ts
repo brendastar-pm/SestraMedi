@@ -30,6 +30,8 @@ export interface Question {
   /** A recorded answer, kept only in the app's private folder. */
   audioPath: string | null;
   audioSeconds: number | null;
+  /** Text made on the phone from the recording ("automatic, check against the recording"). */
+  transcript: string | null;
 }
 
 interface Row {
@@ -50,6 +52,7 @@ interface Row {
   appointment_id: number | null;
   audio_path: string | null;
   audio_seconds: number | null;
+  transcript: string | null;
 }
 
 function fromRow(r: Row): Question {
@@ -71,6 +74,7 @@ function fromRow(r: Row): Question {
     appointmentId: r.appointment_id,
     audioPath: r.audio_path,
     audioSeconds: r.audio_seconds,
+    transcript: r.transcript,
   };
 }
 
@@ -217,7 +221,7 @@ export async function saveRecording(db: SQLiteDatabase, id: number, uri: string,
   );
   const path = keepRecording(uri, id);
   await db.runAsync(
-    `UPDATE questions SET audio_path = ?, audio_seconds = ?, answered = 1,
+    `UPDATE questions SET audio_path = ?, audio_seconds = ?, answered = 1, transcript = NULL, transcript_at = NULL,
        answered_at = COALESCE(answered_at, datetime('now')) WHERE id = ?`,
     path,
     Math.round(seconds),
@@ -233,10 +237,19 @@ export async function deleteRecording(db: SQLiteDatabase, id: number): Promise<v
   );
   if (row?.audio_path) removeRecording(row.audio_path);
   await db.runAsync(
-    `UPDATE questions SET audio_path = NULL, audio_seconds = NULL,
+    `UPDATE questions SET audio_path = NULL, audio_seconds = NULL, transcript = NULL, transcript_at = NULL,
        answered = CASE WHEN COALESCE(answer, '') <> '' THEN 1 ELSE 0 END,
        answered_at = CASE WHEN COALESCE(answer, '') <> '' THEN answered_at ELSE NULL END
      WHERE id = ?`,
+    id,
+  );
+}
+
+/** The text of a recorded answer: made on the phone, or corrected by the user. */
+export async function saveTranscript(db: SQLiteDatabase, id: number, text: string): Promise<void> {
+  await db.runAsync(
+    "UPDATE questions SET transcript = ?, transcript_at = datetime('now') WHERE id = ? AND audio_path IS NOT NULL",
+    text.trim(),
     id,
   );
 }
@@ -288,7 +301,10 @@ export async function answerQuestion(db: SQLiteDatabase, id: number, answer: str
 /** Hidden, not removed: a proposed question must not come back. Its recording is deleted. */
 export async function deleteQuestion(db: SQLiteDatabase, id: number): Promise<void> {
   await deleteRecordingsWhere(db, 'id = ?', id);
-  await db.runAsync('UPDATE questions SET deleted = 1, audio_path = NULL, audio_seconds = NULL WHERE id = ?', id);
+  await db.runAsync(
+    'UPDATE questions SET deleted = 1, audio_path = NULL, audio_seconds = NULL, transcript = NULL WHERE id = ?',
+    id,
+  );
 }
 
 /** The question written on a document page ("Pitanje za lekara"). */

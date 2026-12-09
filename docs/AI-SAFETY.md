@@ -26,4 +26,4 @@ Pitanja za lekara aplikacija samo predlaže (kad nešto ne piše u dokumentu) i 
 Termini i uputi su samo logistika: datumi, rok važenja, ustanova. Termin iz razgovora se upisuje tek kad ga korisnik potvrdi.
 Hitna stanja i medicinska pitanja se proveravaju pre prepoznavanja termina. Adresa se nikad ne izmišlja.
 
-Odgovore lekara (beleške i snimke) aplikacija samo čuva; ne tumači ih, ne pretvara u tekst i ne menja terapiju na osnovu njih.
+Odgovore lekara (beleške i snimke) aplikacija samo čuva; ne tumači ih i ne menja terapiju na osnovu njih. Na zahtev korisnika snimak se na telefonu pretvara u doslovan tekst, označen „Automatski tekst – proverite sa snimkom“, koji korisnik može da ispravi; snimak ostaje. Sažetak se ne pravi; u listi se prikazuju samo prve rečenice teksta.
