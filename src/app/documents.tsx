@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, Text,
 import { AttachSheet } from '../components/AttachSheet';
 import { kindLabel } from '../features/documents/parse';
 import { deleteDocument, listDocuments, type StoredDocument } from '../features/documents/store';
-import { useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
+import { progressLabel, useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
 
@@ -15,7 +15,7 @@ export default function DocumentsScreen() {
   const { t, lang } = useI18n();
   const [docs, setDocs] = useState<StoredDocument[]>([]);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const { upload, busy } = useDocumentUpload();
+  const { upload, busy, progress } = useDocumentUpload();
 
   const reload = useCallback(() => {
     listDocuments(db).then(setDocs);
@@ -37,10 +37,9 @@ export default function DocumentsScreen() {
   }
 
   async function add(source: UploadSource) {
-    const doc = await upload(source);
-    if (!doc) return;
-    reload();
-    router.push({ pathname: '/document/[id]', params: { id: String(doc.id) } });
+    const docs = await upload(source, reload);
+    // One document: open it. Several: they are all in the list.
+    if (docs.length === 1) router.push({ pathname: '/document/[id]', params: { id: String(docs[0].id) } });
   }
 
   return (
@@ -58,7 +57,7 @@ export default function DocumentsScreen() {
               onPress={() => setSheetOpen(true)}
             >
               {busy ? <ActivityIndicator color={theme.color.onPrimary} /> : <Text style={styles.addIcon}>＋</Text>}
-              <Text style={styles.addLabel}>{busy ? t('attach.reading') : t('attachTitle')}</Text>
+              <Text style={styles.addLabel}>{busy ? progressLabel(progress, t) : t('attachTitle')}</Text>
             </Pressable>
             <Text style={styles.note}>{t('documents.local')}</Text>
           </View>

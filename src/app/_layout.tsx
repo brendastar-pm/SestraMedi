@@ -38,6 +38,7 @@ function AppStack() {
       <Stack.Screen name="language" options={{ title: t('section.language') }} />
       <Stack.Screen name="documents" options={{ title: t('section.documents') }} />
       <Stack.Screen name="document/[id]" options={{ title: t('document.title') }} />
+      <Stack.Screen name="viewer/[id]" options={{ title: t('document.title') }} />
     </Stack>
   );
 }

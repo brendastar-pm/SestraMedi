@@ -169,6 +169,24 @@ export async function getDocument(db: SQLiteDatabase, id: number): Promise<Store
   return row ? fromRow(row) : null;
 }
 
+/** Pictures to show in the viewer: the PDF's page images, or the picture itself. */
+export function documentPages(doc: StoredDocument): string[] {
+  if (isPdf(doc.mimeType, doc.name)) {
+    const folder = new File(doc.filePath).parentDirectory;
+    if (!folder.exists) return [];
+    return folder
+      .list()
+      .filter((f): f is File => f instanceof File && /page-\d+\.jpg$/.test(f.uri))
+      .sort((a, b) => pageNumber(a.uri) - pageNumber(b.uri))
+      .map((f) => f.uri);
+  }
+  return isReadable(doc.mimeType, doc.name) && doc.previewPath ? [doc.filePath] : [];
+}
+
+function pageNumber(uri: string): number {
+  return Number(uri.match(/page-(\d+)\.jpg$/)?.[1] ?? 0);
+}
+
 export async function deleteDocument(db: SQLiteDatabase, doc: StoredDocument): Promise<void> {
   const folder = new File(doc.filePath).parentDirectory;
   if (folder.exists) folder.delete();

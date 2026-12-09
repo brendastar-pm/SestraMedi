@@ -24,54 +24,79 @@ function askConsent(t: ReturnType<typeof useI18n>['t']): Promise<boolean> {
   });
 }
 
-async function pick(source: UploadSource, t: ReturnType<typeof useI18n>['t']): Promise<PickedFile | null> {
+async function pick(source: UploadSource, t: ReturnType<typeof useI18n>['t']): Promise<PickedFile[]> {
   if (source === 'file' || source === 'cloud') {
     // Android's system file picker (Storage Access Framework). It also lists cloud providers
     // the user is signed in to, such as Google Drive and Google Photos, in its side menu.
     const res = await DocumentPicker.getDocumentAsync({
       type: source === 'file' ? '*/*' : ['application/pdf', 'image/*'],
       copyToCacheDirectory: true,
+      multiple: true,
     });
-    if (res.canceled || !res.assets[0]) return null;
-    const a = res.assets[0];
-    return { uri: a.uri, name: a.name, mimeType: a.mimeType };
+    if (res.canceled) return [];
+    return res.assets.map((a) => ({ uri: a.uri, name: a.name, mimeType: a.mimeType }));
   }
   const perm = await ImagePicker.requestCameraPermissionsAsync();
   if (!perm.granted) {
     Alert.alert(t('attach.cameraDenied'));
-    return null;
+    return [];
   }
   const res = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
-  if (res.canceled || !res.assets[0]) return null;
+  if (res.canceled || !res.assets[0]) return [];
   const a = res.assets[0];
-  return { uri: a.uri, name: a.fileName ?? a.uri.split('/').pop() ?? 'slika.jpg', mimeType: a.mimeType };
+  return [{ uri: a.uri, name: a.fileName ?? a.uri.split('/').pop() ?? 'slika.jpg', mimeType: a.mimeType }];
 }
 
-/** Picks a document, checks consent, stores it locally and reads its text on the device. */
+export interface UploadProgress {
+  current: number;
+  total: number;
+}
+
+/**
+ * Picks one or more documents, checks consent, stores them locally and reads their text
+ * on the device, one by one. `onSaved` is called after each document, so the screen can
+ * show it right away.
+ */
 export function useDocumentUpload() {
   const db = useSQLiteContext();
   const { t } = useI18n();
-  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<UploadProgress | null>(null);
 
-  async function upload(source: UploadSource): Promise<StoredDocument | null> {
+  async function upload(
+    source: UploadSource,
+    onSaved?: (doc: StoredDocument) => void,
+  ): Promise<StoredDocument[]> {
     const consents = await loadConsents(db);
     if (!consents.health_data) {
-      if (!(await askConsent(t))) return null;
+      if (!(await askConsent(t))) return [];
       await setConsent(db, 'health_data', true);
     }
-    const file = await pick(source, t);
-    if (!file) return null;
-    setBusy(true);
-    try {
-      return await addDocument(db, file);
-    } catch (e) {
-      console.warn('Saving document failed', e);
-      Alert.alert(t('attach.failed'));
-      return null;
-    } finally {
-      setBusy(false);
+    const files = await pick(source, t);
+    const saved: StoredDocument[] = [];
+    let failed = 0;
+    for (const [i, file] of files.entries()) {
+      setProgress({ current: i + 1, total: files.length });
+      try {
+        const doc = await addDocument(db, file);
+        saved.push(doc);
+        onSaved?.(doc);
+      } catch (e) {
+        console.warn('Saving document failed', e);
+        failed += 1;
+      }
     }
+    setProgress(null);
+    if (failed) Alert.alert(t('attach.failed'));
+    return saved;
   }
 
-  return { upload, busy };
+  return { upload, busy: progress !== null, progress };
+}
+
+/** "Čitam dokument…" or "Čitam dokument 2 od 3…". */
+export function progressLabel(progress: UploadProgress | null, t: ReturnType<typeof useI18n>['t']): string {
+  if (!progress || progress.total <= 1) return t('attach.reading');
+  return t('attach.readingMany')
+    .replace('{current}', String(progress.current))
+    .replace('{total}', String(progress.total));
 }

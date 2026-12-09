@@ -15,8 +15,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AttachSheet } from '../components/AttachSheet';
 import { documentSummary } from '../features/documents/parse';
-import { isReadable } from '../features/documents/store';
-import { useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
+import { isReadable, type StoredDocument } from '../features/documents/store';
+import { progressLabel, useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
 import { respond } from '../features/nurse/respond';
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
@@ -36,7 +36,7 @@ export default function ChatScreen() {
   const [draft, setDraft] = useState('');
   const listRef = useRef<FlatList<Message>>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const { upload, busy } = useDocumentUpload();
+  const { upload, busy, progress } = useDocumentUpload();
   // TODO(phase 1): load and save messages in the encrypted database.
   const [messages, setMessages] = useState<Message[]>([
     { id: 'greeting', author: 'nurse', body: t('nurseGreeting') },
@@ -54,9 +54,11 @@ export default function ChatScreen() {
   }
 
   async function attach(source: UploadSource) {
-    const doc = await upload(source);
-    if (!doc) return;
-    const now = Date.now();
+    await upload(source, showDocument);
+  }
+
+  function showDocument(doc: StoredDocument) {
+    const now = `${Date.now()}-${doc.id}`;
     const summary = documentSummary(doc.parsed, {
       lang,
       name: doc.name,
@@ -104,7 +106,7 @@ export default function ChatScreen() {
           busy ? (
             <View style={[styles.bubble, styles.nurse, styles.row]}>
               <ActivityIndicator color={theme.color.primary} />
-              <Text style={styles.bubbleText}>{t('attach.reading')}</Text>
+              <Text style={styles.bubbleText}>{progressLabel(progress, t)}</Text>
             </View>
           ) : undefined
         }

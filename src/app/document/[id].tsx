@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { formatMedicine, kindLabel } from '../../features/documents/parse';
-import { deleteDocument, getDocument, type StoredDocument } from '../../features/documents/store';
+import { deleteDocument, documentPages, getDocument, type StoredDocument } from '../../features/documents/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
 import { theme } from '../../theme';
@@ -46,6 +46,11 @@ export default function DocumentScreen() {
 
   async function openOriginal() {
     if (!doc) return;
+    // Pictures and PDFs open in our own viewer with pinch-to-zoom; other files in the phone's app.
+    if (documentPages(doc).length) {
+      router.push({ pathname: '/viewer/[id]', params: { id: String(doc.id) } });
+      return;
+    }
     const file = new File(doc.filePath);
     if (await file.canPreview({ mimeType: doc.mimeType })) await file.preview({ title: doc.name, mimeType: doc.mimeType });
   }
