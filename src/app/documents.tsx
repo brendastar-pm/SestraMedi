@@ -1,10 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AttachSheet } from '../components/AttachSheet';
 import { kindLabel } from '../features/documents/parse';
-import { listDocuments, type StoredDocument } from '../features/documents/store';
+import { deleteDocument, listDocuments, type StoredDocument } from '../features/documents/store';
 import { useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
@@ -21,6 +21,20 @@ export default function DocumentsScreen() {
     listDocuments(db).then(setDocs);
   }, [db]);
   useFocusEffect(reload);
+
+  function confirmDelete(doc: StoredDocument) {
+    Alert.alert(t('document.delete'), `${doc.name}\n\n${t('document.deleteConfirm')}`, [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('delete'),
+        style: 'destructive',
+        onPress: async () => {
+          await deleteDocument(db, doc);
+          reload();
+        },
+      },
+    ]);
+  }
 
   async function add(source: UploadSource) {
     const doc = await upload(source);
@@ -71,6 +85,15 @@ export default function DocumentsScreen() {
                 {[item.parsed.date, item.parsed.doctor, item.name].filter(Boolean).join(' · ')}
               </Text>
             </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${t('document.delete')}: ${item.name}`}
+              hitSlop={8}
+              style={styles.deleteButton}
+              onPress={() => confirmDelete(item)}
+            >
+              <Text style={styles.deleteIcon}>🗑️</Text>
+            </Pressable>
           </Pressable>
         )}
       />
@@ -105,6 +128,16 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius,
     backgroundColor: theme.color.surface,
   },
+  deleteButton: {
+    width: theme.touch,
+    height: theme.touch,
+    borderRadius: theme.touch / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: theme.color.danger,
+  },
+  deleteIcon: { fontSize: 24 },
   thumb: { width: 64, height: 80, borderRadius: 8, backgroundColor: theme.color.background },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: theme.font.body, color: theme.color.text, fontWeight: '600' },
