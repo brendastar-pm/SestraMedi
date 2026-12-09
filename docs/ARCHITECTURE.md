@@ -18,6 +18,7 @@ Jedan paket na telefonu: chat je ulaz u sve, moduli rade lokalno, a dva cloud se
 | Pitanja za lekara: predlozi kad u dokumentu nešto ne piše + sopstvena pitanja, izvor, datum, tema, odgovor (`features/questions`) | telefon | faza 1: osnova |
 | Termini i uputi: uputi iz dokumenata (datum, rok važenja – odštampan ili pretpostavka 6 meseci, specijalnost, lekar samo ako se ponavlja u izveštajima), termini sa uputa, ručno i iz razgovora uz potvrdu; mapa samo na dodir (`features/appointments`) | telefon | faza 1: osnova |
 | Raspored za bilo koji dan ili nedelju (početak i trajanje terapije, nedeljne stavke), sa terminima (`features/therapy/day.ts`); pitanja za pregled po specijalnosti/lekaru ili ručno dodata; odgovor kao beleška i/ili glasovni snimak (`features/questions`) | telefon | faza 1: osnova |
+| Podsetnici 10 min pre terapije, za narednih 7 dana, ponovo zakazani pri svakom otvaranju aplikacije i rasporeda (`features/therapy/reminders.ts`, `notify.ts`); interfejsi za kasniji transkript i kalendar (`features/integrations`) | telefon | faza 1 |
 | AI objašnjenja | cloud model, samo redigovan tekst | faza 3 |
 | Šifrovana kopija | korisnikov Google Drive (appDataFolder) / iCloud | faza 4 |
 

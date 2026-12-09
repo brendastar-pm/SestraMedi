@@ -12,6 +12,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getSetting, setSetting } from '../data/db';
+import { recordingExists, recordingUri } from '../features/questions/recordings';
 import { specialtyByKey, specialtyForSr } from '../features/appointments/parse';
 import {
   answerQuestion,
@@ -318,9 +319,19 @@ function Recorder({ onCancel, onSaved }: { onCancel: () => void; onSaved: (uri: 
 
 function Playback({ path, seconds, onDelete }: { path: string; seconds: number; onDelete: () => void }) {
   const { t } = useI18n();
-  const player = useAudioPlayer(path);
+  const player = useAudioPlayer(recordingUri(path));
+  const exists = recordingExists(path);
   const status = useAudioPlayerStatus(player);
   const total = status.duration || seconds;
+  if (!exists)
+    return (
+      <View style={styles.playback}>
+        <Text style={styles.error}>{t('rec.missing')}</Text>
+        <Pressable accessibilityRole="button" style={styles.small} onPress={onDelete}>
+          <Text style={styles.smallText}>🗑 {t('rec.delete')}</Text>
+        </Pressable>
+      </View>
+    );
   return (
     <View style={styles.playback}>
       <Text style={styles.answer}>
@@ -334,6 +345,8 @@ function Playback({ path, seconds, onDelete }: { path: string; seconds: number; 
           onPress={() => {
             if (status.playing) player.pause();
             else {
+              // After recording, Android may still route sound for a call: switch back to playback.
+              setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
               if (status.didJustFinish || status.currentTime >= total - 0.2) player.seekTo(0);
               player.play();
             }

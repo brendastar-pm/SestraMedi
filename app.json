@@ -19,7 +19,11 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.sestramedi.app",
-      "allowBackup": false
+      "allowBackup": false,
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -42,6 +46,12 @@
         "expo-audio",
         {
           "microphonePermission": "SestraMedi koristi mikrofon samo kada sami pokrenete snimanje odgovora lekara. Snimak ostaje na telefonu."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0F6E66"
         }
       ]
     ],

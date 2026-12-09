@@ -1,10 +1,11 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Chips } from '../components/Chips';
 import { specialtyByKey } from '../features/appointments/parse';
 import { listAppointments, syncReferralAppointments, type Appointment } from '../features/appointments/store';
+import { disableReminders, enableReminders, remindersEnabled, rescheduleReminders } from '../features/therapy/notify';
 import { addDays, dayPlan, dayTitle, isoDate, weekOf, weekTitle, type DayPlan } from '../features/therapy/day';
 import { KIND_ICON, reasonText } from '../features/therapy/labels';
 import { listTherapy, readTherapyFromNewDocuments, type TherapyItem } from '../features/therapy/store';
@@ -13,14 +14,31 @@ import { theme } from '../theme';
 
 type Mode = 'day' | 'week';
 
+function fromParam(iso: string | undefined): Date | undefined {
+  const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : undefined;
+}
+
 /** The suggested schedule for any day or week: therapy from the doctor's instructions, and appointments. */
 export default function ScheduleScreen() {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const [items, setItems] = useState<TherapyItem[] | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [date, setDate] = useState(() => new Date());
+  const params = useLocalSearchParams<{ date?: string; time?: string }>();
+  const [date, setDate] = useState(() => fromParam(params.date) ?? new Date());
   const [mode, setMode] = useState<Mode>('day');
+  const [reminders, setReminders] = useState<boolean | null>(null);
+  const [reminderNote, setReminderNote] = useState<string | null>(null);
+
+  // Opened from a reminder: show that day.
+  useEffect(() => {
+    const d = fromParam(params.date);
+    if (d) {
+      setDate(d);
+      setMode('day');
+    }
+  }, [params.date]);
 
   useFocusEffect(
     useCallback(() => {
@@ -29,9 +47,11 @@ export default function ScheduleScreen() {
         .then(([all, appts]) => {
           setItems(all);
           setAppointments(appts);
+          return Promise.all([remindersEnabled(db), rescheduleReminders(db, lang)]);
         })
+        .then(([on]) => setReminders(on))
         .catch((e) => console.warn('Loading schedule failed', e));
-    }, [db]),
+    }, [db, lang]),
   );
 
   if (!items) return null;
@@ -79,6 +99,32 @@ export default function ScheduleScreen() {
         </Pressable>
       ) : null}
       <Text style={styles.note}>{t('schedule.note')}</Text>
+      {reminders !== null ? (
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: reminders }}
+          style={styles.reminders}
+          onPress={async () => {
+            if (reminders) {
+              await disableReminders(db);
+              setReminders(false);
+              setReminderNote(null);
+              return;
+            }
+            const r = await enableReminders(db, lang);
+            setReminders(r !== 'no_notifications');
+            setReminderNote(
+              r === 'on' ? null : t(r === 'no_notifications' ? 'reminders.denied' : 'reminders.notExact'),
+            );
+          }}
+        >
+          <Text style={styles.remindersText}>
+            {reminders ? '🔔' : '🔕'} {t('reminders.toggle')}: {reminders ? t('reminders.on') : t('reminders.off')}
+          </Text>
+          <Text style={styles.reason}>{t('reminders.hint')}</Text>
+        </Pressable>
+      ) : null}
+      {reminderNote ? <Text style={styles.warnText}>{reminderNote}</Text> : null}
       {items.length === 0 && appointments.length === 0 ? <Text style={styles.empty}>{t('schedule.empty')}</Text> : null}
 
       {mode === 'day' ? (
@@ -308,6 +354,17 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   appointment: { borderLeftWidth: 6, borderLeftColor: '#7A3E9D' },
+  reminders: {
+    minHeight: theme.touch,
+    padding: theme.space.sm,
+    borderRadius: theme.radius,
+    borderWidth: 2,
+    borderColor: theme.color.primary,
+    justifyContent: 'center',
+    gap: 2,
+  },
+  remindersText: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
+  warnText: { fontSize: theme.font.small, color: '#8A5A00' },
   compact: { gap: 2, padding: theme.space.sm, borderRadius: theme.radius, backgroundColor: theme.color.surface },
   compactRow: { flexDirection: 'row', gap: theme.space.sm, paddingVertical: 4 },
   compactTime: { width: 76, fontSize: theme.font.small, fontWeight: '700', color: theme.color.primary },

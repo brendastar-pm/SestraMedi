@@ -8,18 +8,34 @@ function recordingsDir(): Directory {
   return dir;
 }
 
-/** Moves the recorder's temporary file into the private folder and returns its path. */
+/**
+ * Moves the recorder's temporary file into the private folder. Returns the path relative to the
+ * app's documents folder: the absolute folder can change when the app is updated (iOS).
+ */
 export function keepRecording(uri: string, questionId: number): string {
   const src = new File(uri);
   const ext = uri.match(/\.([a-z0-9]{2,4})$/i)?.[1] ?? 'm4a';
-  const dest = new File(recordingsDir(), `q${questionId}-${Date.now()}.${ext}`);
-  src.move(dest);
-  return dest.uri;
+  const name = `q${questionId}-${Date.now()}.${ext}`;
+  src.move(new File(recordingsDir(), name));
+  return `recordings/${name}`;
+}
+
+/** The playable URI of a stored recording (relative path, or an absolute one from before). */
+export function recordingUri(path: string): string {
+  return path.startsWith('file:') ? path : new File(Paths.document, path).uri;
+}
+
+export function recordingExists(path: string): boolean {
+  try {
+    return new File(recordingUri(path)).exists;
+  } catch {
+    return false;
+  }
 }
 
 export function removeRecording(path: string): void {
   try {
-    const f = new File(path);
+    const f = new File(recordingUri(path));
     if (f.exists) f.delete();
   } catch (e) {
     console.warn('Deleting a recording failed', e);
