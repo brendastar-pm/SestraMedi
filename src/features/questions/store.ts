@@ -1,4 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { specialtyByKey, specialtyForSr } from '../appointments/parse';
+import { listAppointments, listReferrals } from '../appointments/store';
 import { listDocuments } from '../documents/store';
 import { findTakenDate, isResult, resultValues } from '../reports/labs';
 import { listTherapy } from '../therapy/store';
@@ -58,6 +60,20 @@ function fromRow(r: Row): Question {
  * (by its key); an answered or deleted one is not proposed again. Questions whose source is gone
  * (the item or document was deleted) are removed if still open.
  */
+async function referralFacts(db: SQLiteDatabase) {
+  const booked = new Set((await listAppointments(db)).map((a) => a.specialty).filter((s): s is string => !!s));
+  return (await listReferrals(db))
+    .filter((r) => r.validUntil && r.days !== undefined)
+    .map((r) => ({
+      documentId: r.document.id,
+      forSr: specialtyForSr(r.info.specialty),
+      forEn: specialtyByKey(r.info.specialty)?.en ?? '',
+      validUntil: r.validUntil!,
+      daysLeft: r.days!,
+      hasAppointment: !!r.info.appointment || (!!r.info.specialty && booked.has(r.info.specialty)),
+    }));
+}
+
 export async function syncProposedQuestions(db: SQLiteDatabase): Promise<void> {
   const therapy = await listTherapy(db);
   const docs = await listDocuments(db);
@@ -85,6 +101,7 @@ export async function syncProposedQuestions(db: SQLiteDatabase): Promise<void> {
           .filter((v) => !v.unit)
           .map((v) => v.label),
       })),
+    await referralFacts(db),
   );
   for (const q of proposed) {
     await db.runAsync(

@@ -123,3 +123,25 @@ test('grouping by day: daily items every day, weekly items on their day', () => 
     [['Concor'], ['Concor'], ['Concor', 'Metotreksat'], ['Concor'], ['Concor'], ['Concor'], ['Concor']],
   );
 });
+
+test('a referral close to its end without an appointment: a logistics question', () => {
+  const r = {
+    documentId: 7,
+    forSr: 'kardiologa',
+    forEn: 'cardiologist',
+    validUntil: '20.12.2026',
+    hasAppointment: false,
+  };
+  const q = proposeQuestions(
+    [],
+    [],
+    [
+      { ...r, daysLeft: 11 },
+      { ...r, documentId: 8, daysLeft: 40 },
+      { ...r, documentId: 9, daysLeft: 3, hasAppointment: true },
+    ],
+  );
+  assert.equal(q.length, 1);
+  assert.equal(q[0].sr, 'Uput za kardiologa ističe 20.12. Treba li mi novi uput od izabranog lekara?');
+  assert.equal(q[0].topic, 'appointments');
+});

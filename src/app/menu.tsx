@@ -6,7 +6,7 @@ import { theme } from '../theme';
 
 const ITEMS: { label: StringKey; href: Href }[] = [
   { label: 'section.schedule', href: '/schedule' },
-  { label: 'section.appointments', href: '/section/appointments' },
+  { label: 'section.appointments', href: '/appointments' },
   { label: 'section.medications', href: '/therapy' },
   { label: 'section.reports', href: '/reports' },
   { label: 'section.questions', href: '/questions' },

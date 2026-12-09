@@ -197,6 +197,11 @@ export async function deleteDocument(db: SQLiteDatabase, doc: StoredDocument): P
   // Its therapy items go too: they would have no origin left.
   await db.runAsync('DELETE FROM therapy_items WHERE document_id = ?', doc.id);
   await db.runAsync("DELETE FROM questions WHERE source_type = 'document' AND source_id = ?", doc.id);
+  await db.runAsync(
+    "DELETE FROM appointments WHERE source_type = 'document' AND source_id = ?",
+    doc.id,
+  );
+  await db.runAsync('DELETE FROM referral_edits WHERE document_id = ?', doc.id);
   await db.runAsync('DELETE FROM documents WHERE id = ?', doc.id);
 }
 

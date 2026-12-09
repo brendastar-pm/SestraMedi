@@ -16,7 +16,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
 import { theme } from '../theme';
 
-const TOPICS: Topic[] = ['therapy', 'results', 'schedule', 'documents', 'other'];
+const TOPICS: Topic[] = ['therapy', 'results', 'schedule', 'appointments', 'documents', 'other'];
 
 /** "2026-12-09 17:10:00" (UTC) → "09.12.2026." in local time. */
 function formatCreated(utc: string): string {
