@@ -1,4 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
+import { Label } from './ui/Label';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from './ui/Text';
@@ -94,7 +95,7 @@ export function AnswerTranscript({ q, onChange }: { q: Question; onChange: () =>
     const preview = full ? null : firstSentences(q.transcript);
     return (
       <View style={styles.box}>
-        <Text style={styles.label}>📝 {t('transcript.label')}</Text>
+        <Label icon="edit" style={styles.label}>{t('transcript.label')}</Label>
         <Text style={styles.text}>{q.transcript ? (preview ?? q.transcript) : t('transcript.empty')}</Text>
         <View style={styles.row}>
           {preview ? (
@@ -103,7 +104,7 @@ export function AnswerTranscript({ q, onChange }: { q: Question; onChange: () =>
             </Pressable>
           ) : null}
           <Pressable accessibilityRole="button" style={styles.small} onPress={() => setEdit(q.transcript ?? '')}>
-            <Text style={styles.smallText}>✏️ {t('transcript.edit')}</Text>
+            <Label icon="edit" style={styles.smallText}>{t('transcript.edit')}</Label>
           </Pressable>
         </View>
       </View>
@@ -137,7 +138,7 @@ export function AnswerTranscript({ q, onChange }: { q: Question; onChange: () =>
     <View style={styles.box}>
       {job?.error ? <Text style={styles.error}>{t(`transcript.error.${job.error}` as StringKey)}</Text> : null}
       <Pressable accessibilityRole="button" style={[styles.small, styles.primary, styles.self]} onPress={start}>
-        <Text style={[styles.smallText, styles.primaryText]}>📝 {t('transcript.make')}</Text>
+        <Label icon="edit" style={[styles.smallText, styles.primaryText]}>{t('transcript.make')}</Label>
       </Pressable>
       <Text style={styles.meta}>{t('transcript.hint')}</Text>
     </View>
@@ -146,7 +147,7 @@ export function AnswerTranscript({ q, onChange }: { q: Question; onChange: () =>
 
 const styles = StyleSheet.create({
   box: { gap: theme.space.sm },
-  label: { fontSize: theme.font.small, fontWeight: '700', color: '#8A5A00' },
+  label: { fontSize: theme.font.small, fontWeight: '700', color: theme.color.attentionText },
   text: { fontSize: theme.font.body, color: theme.color.text },
   meta: { fontSize: theme.font.small, color: theme.color.textMuted },
   error: { fontSize: theme.font.small, color: theme.color.danger },

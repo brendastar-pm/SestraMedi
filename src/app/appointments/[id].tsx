@@ -1,4 +1,5 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Label } from '../../components/ui/Label';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -80,7 +81,7 @@ export default function AppointmentScreen() {
               style={[styles.small, styles.primary]}
               onPress={() => openMaps(t, appt.institution, appt.address)}
             >
-              <Text style={[styles.smallText, styles.primaryText]}>📍 {t('appt.openMaps')}</Text>
+              <Label icon="pin" style={[styles.smallText, styles.primaryText]}>{t('appt.openMaps')}</Label>
             </Pressable>
           ) : null}
           <Pressable
@@ -88,7 +89,7 @@ export default function AppointmentScreen() {
             style={styles.small}
             onPress={() => router.push({ pathname: '/appointments/edit', params: { id: String(appt.id) } })}
           >
-            <Text style={styles.smallText}>✏️ {t('appt.edit')}</Text>
+            <Label icon="edit" style={styles.smallText}>{t('appt.edit')}</Label>
           </Pressable>
           {appt.sourceType === 'document' && appt.sourceId ? (
             <Pressable
@@ -96,7 +97,7 @@ export default function AppointmentScreen() {
               style={styles.small}
               onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(appt.sourceId) } })}
             >
-              <Text style={styles.smallText}>📄 {t('appt.referral')}</Text>
+              <Label icon="doc" style={styles.smallText}>{t('appt.referral')}</Label>
             </Pressable>
           ) : null}
         </View>
@@ -116,9 +117,9 @@ export default function AppointmentScreen() {
         style={styles.toggle}
         onPress={() => setWithAnswered(!withAnswered)}
       >
-        <Text style={styles.link}>
-          {withAnswered ? '☑' : '☐'} {t('visit.withAnswered')}
-        </Text>
+        <Label icon={withAnswered ? 'check' : 'stop'} style={styles.link}>
+          {t('visit.withAnswered')}
+        </Label>
       </Pressable>
       {mine.length === 0 ? <Text style={styles.empty}>{t('visit.none')}</Text> : null}
       {mine.map((q) => (

@@ -1,0 +1,25 @@
+import { ScrollView, StyleSheet } from 'react-native';
+import { MenuList, type MenuItem } from '../components/MenuList';
+import { ScreenTitle } from '../components/ui/ScreenTitle';
+import { useI18n } from '../i18n/I18nProvider';
+import { theme } from '../theme';
+
+const ITEMS: MenuItem[] = [
+  { label: 'section.privacy', desc: 'settings.desc.privacy', href: '/privacy', icon: 'lock' },
+  { label: 'section.language', desc: 'settings.desc.language', href: '/language', icon: 'globe' },
+];
+
+/** Privacy and data (including the speech model, "glas") and language. */
+export default function SettingsScreen() {
+  const { t } = useI18n();
+  return (
+    <ScrollView contentContainerStyle={styles.page}>
+      <ScreenTitle title={t('section.settings')} />
+      <MenuList items={ITEMS} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { padding: theme.space.md, gap: theme.space.gap },
+});

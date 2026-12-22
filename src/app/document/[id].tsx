@@ -1,4 +1,5 @@
 import { File } from 'expo-file-system';
+import { Label } from '../../components/ui/Label';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
@@ -153,7 +154,7 @@ export default function DocumentScreen() {
           style={styles.input}
         />
         {savedQuestion && question.trim() === savedQuestion ? (
-          <Text style={styles.note}>✓ {t('document.questionSaved')}</Text>
+          <Label icon="check" style={styles.note}>{t('document.questionSaved')}</Label>
         ) : null}
       </View>
 
@@ -188,7 +189,7 @@ const styles = StyleSheet.create({
   text: { fontSize: theme.font.body, color: theme.color.text, lineHeight: 28 },
   label: { fontWeight: '600' },
   small: { fontSize: theme.font.small, color: theme.color.text, lineHeight: 24 },
-  flagged: { backgroundColor: '#FDF0C8', borderRadius: 8, paddingHorizontal: 4 },
+  flagged: { backgroundColor: theme.color.attentionBg, borderRadius: 8, paddingHorizontal: 4 },
   note: { fontSize: theme.font.small, color: theme.color.textMuted, lineHeight: 24 },
   input: {
     minHeight: theme.touch * 2,

@@ -1,4 +1,5 @@
 import { useFocusEffect } from 'expo-router';
+import { ScreenTitle } from '../components/ui/ScreenTitle';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -68,6 +69,7 @@ export default function QuestionsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <ScreenTitle title={t('section.questions')} />
       <Text style={styles.note}>{t('questions.note')}</Text>
 
       <View style={styles.addRow}>
@@ -100,7 +102,7 @@ export default function QuestionsScreen() {
         options={[
           { value: '*', label: t('reports.all') },
           ...TOPICS.map((tp) => ({ value: tp, label: t(`topic.${tp}`) })),
-          ...subjects.map((s) => ({ value: `@${s}`, label: `💊 ${s}` })),
+          ...subjects.map((s) => ({ value: `@${s}`, label: s })),
         ]}
         selected={[filter.subject ? `@${filter.subject}` : (filter.topic ?? '*')]}
         onToggle={(v) => {

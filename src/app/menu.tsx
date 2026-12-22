@@ -1,51 +1,26 @@
-import { router, type Href } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
-import { Text } from '../components/ui/Text';
-import { useI18n } from '../i18n/I18nProvider';
-import type { StringKey } from '../i18n/strings';
+import { ScrollView, StyleSheet } from 'react-native';
+import { MenuList, type MenuItem } from '../components/MenuList';
 import { theme } from '../theme';
 
-const ITEMS: { label: StringKey; href: Href }[] = [
-  { label: 'section.schedule', href: '/schedule' },
-  { label: 'section.appointments', href: '/appointments' },
-  { label: 'section.medications', href: '/therapy' },
-  { label: 'section.reports', href: '/reports' },
-  { label: 'section.questions', href: '/questions' },
-  { label: 'section.documents', href: '/documents' },
-  { label: 'section.privacy', href: '/privacy' },
-  { label: 'section.language', href: '/language' },
+const ITEMS: MenuItem[] = [
+  { label: 'section.schedule', desc: 'menu.desc.schedule', href: '/schedule', icon: 'today' },
+  { label: 'section.appointments', desc: 'menu.desc.appointments', href: '/appointments', icon: 'stethoscope' },
+  { label: 'section.medications', desc: 'menu.desc.medications', href: '/therapy', icon: 'pill' },
+  { label: 'section.documents', desc: 'menu.desc.documents', href: '/documents', icon: 'doc' },
+  { label: 'section.reports', desc: 'menu.desc.reports', href: '/reports', icon: 'chart' },
+  { label: 'section.questions', desc: 'menu.desc.questions', href: '/questions', icon: 'question' },
+  { label: 'section.settings', desc: 'menu.desc.settings', href: '/settings', icon: 'gear' },
 ];
 
-/** Everything except the chat lives here (hamburger menu). */
+/** Everything except the chat lives behind the menu button. */
 export default function MenuScreen() {
-  const { t } = useI18n();
   return (
-    <ScrollView contentContainerStyle={styles.list}>
-      {ITEMS.map((item) => (
-        <Pressable
-          key={item.label}
-          accessibilityRole="button"
-          style={styles.item}
-          onPress={() => {
-            router.back();
-            router.push(item.href);
-          }}
-        >
-          <Text style={styles.label}>{t(item.label)}</Text>
-        </Pressable>
-      ))}
+    <ScrollView contentContainerStyle={styles.page}>
+      <MenuList items={ITEMS} fromModal />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { padding: theme.space.md, gap: theme.space.sm },
-  item: {
-    minHeight: theme.touch + 8,
-    justifyContent: 'center',
-    paddingHorizontal: theme.space.lg,
-    borderRadius: theme.radius,
-    backgroundColor: theme.color.surface,
-  },
-  label: { fontSize: theme.font.body, color: theme.color.text },
+  page: { padding: theme.space.md },
 });

@@ -1,8 +1,18 @@
+import type { IconName } from '../../components/ui/Icon';
 import type { StringKey } from '../../i18n/strings';
 import type { TherapyKind } from './extract';
 import type { TherapyItem } from './store';
 
 type T = (key: StringKey) => string;
+
+/** Line icon per kind (design system). */
+export const KIND_ICON_NAME: Record<TherapyKind, IconName> = {
+  medication: 'pill',
+  diet: 'leaf',
+  activity: 'walk',
+  monitoring: 'chart',
+  other: 'stethoscope',
+};
 
 export const KIND_ICON: Record<TherapyKind, string> = {
   medication: '💊',

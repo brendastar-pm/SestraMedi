@@ -1,4 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
+import { ScreenTitle } from '../../components/ui/ScreenTitle';
+import { Label } from '../../components/ui/Label';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -89,9 +91,9 @@ export default function AppointmentsScreen() {
             style={[styles.small, styles.questions]}
             onPress={() => router.push({ pathname: '/appointments/[id]', params: { id: String(a.id) } })}
           >
-            <Text style={styles.smallText}>
-              ❓ {t('visit.questions')} ({questionsForVisit(questions, a).length})
-            </Text>
+            <Label icon="question" style={styles.smallText}>
+              {t('visit.questions')} ({questionsForVisit(questions, a).length})
+            </Label>
           </Pressable>
         ) : null}
         <View style={styles.row}>
@@ -101,7 +103,7 @@ export default function AppointmentsScreen() {
               style={[styles.small, styles.primary]}
               onPress={() => openMaps(t, a.institution, a.address)}
             >
-              <Text style={[styles.smallText, styles.primaryText]}>📍 {t('appt.openMaps')}</Text>
+              <Label icon="pin" style={[styles.smallText, styles.primaryText]}>{t('appt.openMaps')}</Label>
             </Pressable>
           ) : null}
           <Pressable
@@ -109,7 +111,7 @@ export default function AppointmentsScreen() {
             style={styles.small}
             onPress={() => router.push({ pathname: '/appointments/edit', params: { id: String(a.id) } })}
           >
-            <Text style={styles.smallText}>✏️ {t('appt.edit')}</Text>
+            <Label icon="edit" style={styles.smallText}>{t('appt.edit')}</Label>
           </Pressable>
           {a.sourceType === 'document' && a.sourceId ? (
             <Pressable
@@ -117,7 +119,7 @@ export default function AppointmentsScreen() {
               style={styles.small}
               onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(a.sourceId) } })}
             >
-              <Text style={styles.smallText}>📄 {t('appt.referral')}</Text>
+              <Label icon="doc" style={styles.smallText}>{t('appt.referral')}</Label>
             </Pressable>
           ) : null}
           <Pressable
@@ -145,9 +147,9 @@ export default function AppointmentsScreen() {
   }
 
   function statusText(r: Referral): string {
-    if (r.status === 'expired') return `⛔ ${t('referral.expired')}`;
-    if (r.status === 'expiring') return `⚠️ ${t('referral.expiring').replace('{n}', String(r.days))}`;
-    if (r.status === 'valid') return `✓ ${t('referral.valid')}`;
+    if (r.status === 'expired') return t('referral.expired');
+    if (r.status === 'expiring') return t('referral.expiring').replace('{n}', String(r.days));
+    if (r.status === 'valid') return t('referral.valid');
     return t('referral.unknown');
   }
 
@@ -165,6 +167,7 @@ export default function AppointmentsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <ScreenTitle title={t('section.appointments')} />
       <Pressable accessibilityRole="button" style={styles.button} onPress={() => router.push('/appointments/edit')}>
         <Text style={styles.buttonText}>+ {t('appt.add')}</Text>
       </Pressable>
@@ -229,25 +232,25 @@ export default function AppointmentsScreen() {
                 style={styles.source}
                 onPress={() => setEditing({ id: r.document.id, text: r.validUntil ?? '' })}
               >
-                <Text style={styles.body}>
-                  {t('referral.validUntil')}: {r.validUntil ?? '—'} ✏️
-                </Text>
+                <Label icon="edit" style={styles.body}>
+                  {t('referral.validUntil')}: {r.validUntil ?? '—'}
+                </Label>
                 {r.validityAssumed ? <Text style={styles.meta}>{t('referral.assumed')}</Text> : null}
               </Pressable>
             )}
             <Text style={[styles.status, r.status === 'expiring' && styles.warn]}>{statusText(r)}</Text>
             {r.info.appointment ? (
-              <Text style={styles.body}>
-                📅 {t('referral.scheduled')}: {r.info.appointment.date}
+              <Label icon="today" style={styles.body}>
+                {t('referral.scheduled')}: {r.info.appointment.date}
                 {r.info.appointment.time ? ` ${t('appt.at')} ${r.info.appointment.time}` : ''}
-              </Text>
+              </Label>
             ) : null}
             <Pressable
               accessibilityRole="link"
               style={styles.source}
               onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(r.document.id) } })}
             >
-              <Text style={styles.link}>📄 {r.document.name} ›</Text>
+              <Label icon="doc" style={styles.link}>{r.document.name}</Label>
             </Pressable>
           </View>
         );
@@ -274,7 +277,7 @@ const styles = StyleSheet.create({
   body: { fontSize: theme.font.body, color: theme.color.text },
   meta: { fontSize: theme.font.small, color: theme.color.textMuted },
   status: { fontSize: theme.font.body, color: theme.color.text, fontWeight: '600' },
-  warn: { color: '#8A5A00' },
+  warn: { color: theme.color.attentionText },
   error: { fontSize: theme.font.small, color: theme.color.danger },
   link: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
   source: { minHeight: theme.touch, justifyContent: 'center' },
