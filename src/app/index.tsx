@@ -1,6 +1,7 @@
 import { router, type Href } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Image, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardSafe } from '../components/KeyboardSafe';
 import { KindPicker } from '../components/KindPicker';
 import { useDictation } from '../components/useDictation';
 import { Icon } from '../components/ui/Icon';
@@ -57,6 +58,20 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState('');
   const listRef = useRef<FlatList<Message>>(null);
+
+  // While typing, the latest messages stay in view right above the composer.
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => {
+      setKeyboardOpen(true);
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const [sheetOpen, setSheetOpen] = useState(false);
   const { upload, busy, progress } = useDocumentUpload();
   // TODO(phase 1): load and save messages in the encrypted database.
@@ -202,7 +217,7 @@ export default function ChatScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardSafe>
       <FlatList
         ref={listRef}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
@@ -350,7 +365,7 @@ export default function ChatScreen() {
           </Text>
         </View>
       ) : null}
-      <View style={[styles.composer, { paddingBottom: insets.bottom + theme.space.sm }]}>
+      <View style={[styles.composer, { paddingBottom: (keyboardOpen ? 0 : insets.bottom) + theme.space.sm }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('attach')}
@@ -387,7 +402,7 @@ export default function ChatScreen() {
           </Pressable>
         )}
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   );
 }
 

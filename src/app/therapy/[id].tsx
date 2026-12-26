@@ -16,6 +16,7 @@ import {
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
 import { theme } from '../../theme';
+import { KeyboardSafe } from '../../components/KeyboardSafe';
 
 /** One therapy item: what it is, where it came from, and when it is taken. */
 export default function TherapyItemScreen() {
@@ -47,126 +48,128 @@ export default function TherapyItemScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: t(`kind.${item.kind}` as StringKey) }} />
-      <View style={styles.header}>
-        <View style={styles.icon}>
-          <Icon name={KIND_ICON_NAME[item.kind]} size={28} />
-        </View>
-        <Text style={styles.title}>{[item.name, item.dose].filter(Boolean).join(' ')}</Text>
-      </View>
-
-      {item.needsReview ? <Label icon="alert" style={styles.warning}>{t('therapy.reviewHint')}</Label> : null}
-      {item.edited ? <Label icon="edit" style={styles.muted}>{t('therapy.edited')}</Label> : null}
-
-      {editing ? (
-        <View style={styles.card}>
-          <Field label={t('therapy.name')} value={form.name} onChange={(name) => setForm({ ...form, name })} />
-          <Field label={t('therapy.dose')} value={form.dose} onChange={(dose) => setForm({ ...form, dose })} />
-          <Field
-            label={t('therapy.instructions')}
-            value={form.instructions}
-            onChange={(instructions) => setForm({ ...form, instructions })}
-            multiline
-          />
-          <View style={styles.row}>
-            <Button label={t('cancel')} onPress={() => setEditing(false)} secondary />
-            <Button label={t('therapy.save')} onPress={save} disabled={!form.name.trim()} />
+    <KeyboardSafe>
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: t(`kind.${item.kind}` as StringKey) }} />
+        <View style={styles.header}>
+          <View style={styles.icon}>
+            <Icon name={KIND_ICON_NAME[item.kind]} size={28} />
           </View>
+          <Text style={styles.title}>{[item.name, item.dose].filter(Boolean).join(' ')}</Text>
         </View>
-      ) : (
-        <View style={styles.card}>
-          <Info label={t('therapy.instructions')} value={item.instructions || '—'} />
-          <Info label={t('therapy.frequency')} value={frequencyText(item, t)} />
-          <Info label={t('therapy.rules')} value={rulesText(item, t)} />
-          <Info label={t('therapy.duration')} value={durationText(item, t)} />
-          <Button
-            label={t('therapy.edit')}
-            secondary
-            onPress={() => {
-              setForm({ name: item.name, dose: item.dose ?? '', instructions: item.instructions });
-              setEditing(true);
-            }}
-          />
-        </View>
-      )}
 
-      <Text style={styles.heading}>{t('therapy.times')}</Text>
-      <View style={styles.card}>
-        {plan.times.length ? <Text style={styles.times}>{plan.times.join('   ')}</Text> : null}
-        {plan.weekday !== undefined ? <Text style={styles.value}>{t(`day.${plan.weekday}` as StringKey)}</Text> : null}
-        <Text style={styles.badgeLine}>
-          {flexible ? t('schedule.flexible') : plan.times.length ? t('schedule.fixed') : ''}
-        </Text>
-        <Text style={styles.value}>{reasonText(item, t)}</Text>
-        {flexible ? (
-          <>
+        {item.needsReview ? <Label icon="alert" style={styles.warning}>{t('therapy.reviewHint')}</Label> : null}
+        {item.edited ? <Label icon="edit" style={styles.muted}>{t('therapy.edited')}</Label> : null}
+
+        {editing ? (
+          <View style={styles.card}>
+            <Field label={t('therapy.name')} value={form.name} onChange={(name) => setForm({ ...form, name })} />
+            <Field label={t('therapy.dose')} value={form.dose} onChange={(dose) => setForm({ ...form, dose })} />
+            <Field
+              label={t('therapy.instructions')}
+              value={form.instructions}
+              onChange={(instructions) => setForm({ ...form, instructions })}
+              multiline
+            />
             <View style={styles.row}>
-              <Button
-                label={`− ${t('move.earlier')}`}
-                secondary
-                onPress={() => move(item.shiftMinutes - 30, item.weekday)}
-              />
-              <Button
-                label={`+ ${t('move.later')}`}
-                secondary
-                onPress={() => move(item.shiftMinutes + 30, item.weekday)}
-              />
+              <Button label={t('cancel')} onPress={() => setEditing(false)} secondary />
+              <Button label={t('therapy.save')} onPress={save} disabled={!form.name.trim()} />
             </View>
-            {plan.weekday !== undefined ? (
-              <>
-                <Text style={styles.label}>{t('move.day')}</Text>
-                <View style={styles.days}>
-                  {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-                    <Pressable
-                      key={d}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: plan.weekday === d }}
-                      style={[styles.day, plan.weekday === d && styles.daySelected]}
-                      onPress={() => move(item.shiftMinutes, d)}
-                    >
-                      <Text style={[styles.dayText, plan.weekday === d && styles.daySelectedText]}>
-                        {t(`day.${d}` as StringKey)}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </>
-            ) : null}
-            {item.shiftMinutes || item.weekday !== null ? (
-              <Button label={t('move.reset')} secondary onPress={() => move(0, null)} />
-            ) : null}
-          </>
-        ) : null}
-      </View>
+          </View>
+        ) : (
+          <View style={styles.card}>
+            <Info label={t('therapy.instructions')} value={item.instructions || '—'} />
+            <Info label={t('therapy.frequency')} value={frequencyText(item, t)} />
+            <Info label={t('therapy.rules')} value={rulesText(item, t)} />
+            <Info label={t('therapy.duration')} value={durationText(item, t)} />
+            <Button
+              label={t('therapy.edit')}
+              secondary
+              onPress={() => {
+                setForm({ name: item.name, dose: item.dose ?? '', instructions: item.instructions });
+                setEditing(true);
+              }}
+            />
+          </View>
+        )}
 
-      <Text style={styles.heading}>{t('therapy.from')}</Text>
-      <View style={styles.card}>
-        {item.documentId ? (
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(item.documentId) } })}
-            style={styles.docLink}
-          >
-            <Label icon="doc" style={styles.link}>{item.documentName ?? t('therapy.openDocument')}</Label>
-          </Pressable>
-        ) : null}
-        <Info label={t('therapy.prescriber')} value={item.doctor ?? '—'} />
-        <Info label={t('therapy.date')} value={item.startDate ?? '—'} />
-        <Info label={t('therapy.institution')} value={item.institution ?? '—'} />
-        <Info label={t('therapy.diagnosis')} value={item.diagnosis ?? '—'} />
-        {item.sourceLine ? <Info label={t('therapy.source')} value={`„${item.sourceLine}“`} /> : null}
-      </View>
+        <Text style={styles.heading}>{t('therapy.times')}</Text>
+        <View style={styles.card}>
+          {plan.times.length ? <Text style={styles.times}>{plan.times.join('   ')}</Text> : null}
+          {plan.weekday !== undefined ? <Text style={styles.value}>{t(`day.${plan.weekday}` as StringKey)}</Text> : null}
+          <Text style={styles.badgeLine}>
+            {flexible ? t('schedule.flexible') : plan.times.length ? t('schedule.fixed') : ''}
+          </Text>
+          <Text style={styles.value}>{reasonText(item, t)}</Text>
+          {flexible ? (
+            <>
+              <View style={styles.row}>
+                <Button
+                  label={`− ${t('move.earlier')}`}
+                  secondary
+                  onPress={() => move(item.shiftMinutes - 30, item.weekday)}
+                />
+                <Button
+                  label={`+ ${t('move.later')}`}
+                  secondary
+                  onPress={() => move(item.shiftMinutes + 30, item.weekday)}
+                />
+              </View>
+              {plan.weekday !== undefined ? (
+                <>
+                  <Text style={styles.label}>{t('move.day')}</Text>
+                  <View style={styles.days}>
+                    {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+                      <Pressable
+                        key={d}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: plan.weekday === d }}
+                        style={[styles.day, plan.weekday === d && styles.daySelected]}
+                        onPress={() => move(item.shiftMinutes, d)}
+                      >
+                        <Text style={[styles.dayText, plan.weekday === d && styles.daySelectedText]}>
+                          {t(`day.${d}` as StringKey)}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              ) : null}
+              {item.shiftMinutes || item.weekday !== null ? (
+                <Button label={t('move.reset')} secondary onPress={() => move(0, null)} />
+              ) : null}
+            </>
+          ) : null}
+        </View>
 
-      <Button
-        label={item.stopped ? t('therapy.resume') : t('therapy.stop')}
-        secondary
-        onPress={async () => {
-          await setTherapyStopped(db, item.id, !item.stopped);
-          reload();
-        }}
-      />
-    </ScrollView>
+        <Text style={styles.heading}>{t('therapy.from')}</Text>
+        <View style={styles.card}>
+          {item.documentId ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(item.documentId) } })}
+              style={styles.docLink}
+            >
+              <Label icon="doc" style={styles.link}>{item.documentName ?? t('therapy.openDocument')}</Label>
+            </Pressable>
+          ) : null}
+          <Info label={t('therapy.prescriber')} value={item.doctor ?? '—'} />
+          <Info label={t('therapy.date')} value={item.startDate ?? '—'} />
+          <Info label={t('therapy.institution')} value={item.institution ?? '—'} />
+          <Info label={t('therapy.diagnosis')} value={item.diagnosis ?? '—'} />
+          {item.sourceLine ? <Info label={t('therapy.source')} value={`„${item.sourceLine}“`} /> : null}
+        </View>
+
+        <Button
+          label={item.stopped ? t('therapy.resume') : t('therapy.stop')}
+          secondary
+          onPress={async () => {
+            await setTherapyStopped(db, item.id, !item.stopped);
+            reload();
+          }}
+        />
+      </ScrollView>
+    </KeyboardSafe>
   );
 }
 

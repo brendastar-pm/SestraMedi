@@ -22,6 +22,7 @@ import { listTherapy, readTherapyFromNewDocuments, type TherapyItem } from '../.
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
 import { theme } from '../../theme';
+import { KeyboardSafe } from '../../components/KeyboardSafe';
 
 const KINDS: TherapyKind[] = ['medication', 'diet', 'activity', 'monitoring', 'other'];
 const PERIODS: Period[] = ['all', 'active', '30d', '90d', '365d'];
@@ -58,100 +59,102 @@ export default function TherapyScreen() {
   const today = weekdayOf(new Date());
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <ScreenTitle title={t('section.medications')} />
-      <Text style={styles.note}>{t('therapy.note')}</Text>
-      {items.length === 0 ? <Text style={styles.empty}>{t('therapy.empty')}</Text> : null}
+    <KeyboardSafe>
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <ScreenTitle title={t('section.medications')} />
+        <Text style={styles.note}>{t('therapy.note')}</Text>
+        {items.length === 0 ? <Text style={styles.empty}>{t('therapy.empty')}</Text> : null}
 
-      {items.length ? (
-        <>
-          <Chips
-            options={[
-              { value: 'list' as const, label: t('view.list') },
-              { value: 'days' as const, label: t('view.days') },
-            ]}
-            selected={[view]}
-            onToggle={setView}
-          />
-          <Pressable accessibilityRole="button" style={styles.filterButton} onPress={() => setShowFilters((v) => !v)}>
-            <Text style={styles.filterButtonText}>
-              {showFilters ? t('filter.hide') : t('filter.show')}
-              {filtered ? ' •' : ''}
-            </Text>
-          </Pressable>
-        </>
-      ) : null}
-
-      {showFilters ? (
-        <View style={styles.filters}>
-          <Text style={styles.label}>{t('filter.kind')}</Text>
-          <Chips
-            wrap
-            options={KINDS.map((k) => ({ value: k, label: t(`kind.${k}` as StringKey) }))}
-            selected={filter.kinds}
-            onToggle={(k) => setFilter({ ...filter, kinds: toggle(filter.kinds, k) })}
-          />
-          <Text style={styles.label}>{t('filter.name')}</Text>
-          <TextInput
-            accessibilityLabel={t('filter.name')}
-            value={filter.name}
-            onChangeText={(name) => setFilter({ ...filter, name })}
-            style={styles.input}
-          />
-          <Text style={styles.label}>{t('filter.period')}</Text>
-          <Chips
-            wrap
-            options={PERIODS.map((p) => ({ value: p, label: t(`period.${p}` as StringKey) }))}
-            selected={[filter.period]}
-            onToggle={(period) => setFilter({ ...filter, period })}
-          />
-          <Text style={styles.label}>{t('filter.partOfDay')}</Text>
-          <Chips
-            wrap
-            options={PARTS.map((p) => ({ value: p, label: t(`part.${p}` as StringKey) }))}
-            selected={filter.parts}
-            onToggle={(p) => setFilter({ ...filter, parts: toggle(filter.parts, p) })}
-          />
-          {filtered ? (
-            <Pressable accessibilityRole="button" style={styles.filterButton} onPress={() => setFilter(EMPTY_FILTER)}>
-              <Text style={styles.filterButtonText}>{t('filter.clear')}</Text>
+        {items.length ? (
+          <>
+            <Chips
+              options={[
+                { value: 'list' as const, label: t('view.list') },
+                { value: 'days' as const, label: t('view.days') },
+              ]}
+              selected={[view]}
+              onToggle={setView}
+            />
+            <Pressable accessibilityRole="button" style={styles.filterButton} onPress={() => setShowFilters((v) => !v)}>
+              <Text style={styles.filterButtonText}>
+                {showFilters ? t('filter.hide') : t('filter.show')}
+                {filtered ? ' •' : ''}
+              </Text>
             </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-      {filtered ? (
-        <Text style={styles.label}>
-          {t('filter.count').replace('{n}', String(shown.length)).replace('{total}', String(items.length))}
-        </Text>
-      ) : null}
+          </>
+        ) : null}
 
-      {view === 'list' ? (
-        <>
-          {active.length ? <Text style={styles.heading}>{t('therapy.active')}</Text> : null}
-          {active.map((i) => (
-            <Row key={i.id} item={i} duplicate={dupes.has(fold(i.name))} />
-          ))}
-          {ended.length ? <Text style={styles.heading}>{t('therapy.ended')}</Text> : null}
-          {ended.map((i) => (
-            <Row key={i.id} item={i} duplicate={false} />
-          ))}
-        </>
-      ) : (
-        groupByWeekday(active).map((day, d) => (
-          <View key={d} style={styles.day}>
-            <Text style={styles.heading}>
-              {t(`day.full.${d}` as StringKey)}
-              {d === today ? ` (${t('day.today')})` : ''}
-            </Text>
-            {[...day]
-              .sort((a, b) => (a.plan.times[0] ?? '99').localeCompare(b.plan.times[0] ?? '99'))
-              .map((i) => (
-                <Row key={i.id} item={i} duplicate={dupes.has(fold(i.name))} times />
-              ))}
+        {showFilters ? (
+          <View style={styles.filters}>
+            <Text style={styles.label}>{t('filter.kind')}</Text>
+            <Chips
+              wrap
+              options={KINDS.map((k) => ({ value: k, label: t(`kind.${k}` as StringKey) }))}
+              selected={filter.kinds}
+              onToggle={(k) => setFilter({ ...filter, kinds: toggle(filter.kinds, k) })}
+            />
+            <Text style={styles.label}>{t('filter.name')}</Text>
+            <TextInput
+              accessibilityLabel={t('filter.name')}
+              value={filter.name}
+              onChangeText={(name) => setFilter({ ...filter, name })}
+              style={styles.input}
+            />
+            <Text style={styles.label}>{t('filter.period')}</Text>
+            <Chips
+              wrap
+              options={PERIODS.map((p) => ({ value: p, label: t(`period.${p}` as StringKey) }))}
+              selected={[filter.period]}
+              onToggle={(period) => setFilter({ ...filter, period })}
+            />
+            <Text style={styles.label}>{t('filter.partOfDay')}</Text>
+            <Chips
+              wrap
+              options={PARTS.map((p) => ({ value: p, label: t(`part.${p}` as StringKey) }))}
+              selected={filter.parts}
+              onToggle={(p) => setFilter({ ...filter, parts: toggle(filter.parts, p) })}
+            />
+            {filtered ? (
+              <Pressable accessibilityRole="button" style={styles.filterButton} onPress={() => setFilter(EMPTY_FILTER)}>
+                <Text style={styles.filterButtonText}>{t('filter.clear')}</Text>
+              </Pressable>
+            ) : null}
           </View>
-        ))
-      )}
-    </ScrollView>
+        ) : null}
+        {filtered ? (
+          <Text style={styles.label}>
+            {t('filter.count').replace('{n}', String(shown.length)).replace('{total}', String(items.length))}
+          </Text>
+        ) : null}
+
+        {view === 'list' ? (
+          <>
+            {active.length ? <Text style={styles.heading}>{t('therapy.active')}</Text> : null}
+            {active.map((i) => (
+              <Row key={i.id} item={i} duplicate={dupes.has(fold(i.name))} />
+            ))}
+            {ended.length ? <Text style={styles.heading}>{t('therapy.ended')}</Text> : null}
+            {ended.map((i) => (
+              <Row key={i.id} item={i} duplicate={false} />
+            ))}
+          </>
+        ) : (
+          groupByWeekday(active).map((day, d) => (
+            <View key={d} style={styles.day}>
+              <Text style={styles.heading}>
+                {t(`day.full.${d}` as StringKey)}
+                {d === today ? ` (${t('day.today')})` : ''}
+              </Text>
+              {[...day]
+                .sort((a, b) => (a.plan.times[0] ?? '99').localeCompare(b.plan.times[0] ?? '99'))
+                .map((i) => (
+                  <Row key={i.id} item={i} duplicate={dupes.has(fold(i.name))} times />
+                ))}
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </KeyboardSafe>
   );
 }
 

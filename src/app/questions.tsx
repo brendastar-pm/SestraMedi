@@ -18,6 +18,7 @@ import {
 } from '../features/questions/store';
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
+import { KeyboardSafe } from '../components/KeyboardSafe';
 
 const TOPICS: Topic[] = ['therapy', 'results', 'schedule', 'appointments', 'documents', 'other'];
 
@@ -68,61 +69,63 @@ export default function QuestionsScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <ScreenTitle title={t('section.questions')} />
-      <Text style={styles.note}>{t('questions.note')}</Text>
+    <KeyboardSafe>
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <ScreenTitle title={t('section.questions')} />
+        <Text style={styles.note}>{t('questions.note')}</Text>
 
-      <View style={styles.addRow}>
-        <TextInput
-          accessibilityLabel={t('questions.addPlaceholder')}
-          placeholder={t('questions.addPlaceholder')}
-          value={draft}
-          onChangeText={setDraft}
-          multiline
-          style={styles.input}
+        <View style={styles.addRow}>
+          <TextInput
+            accessibilityLabel={t('questions.addPlaceholder')}
+            placeholder={t('questions.addPlaceholder')}
+            value={draft}
+            onChangeText={setDraft}
+            multiline
+            style={styles.input}
+          />
+          <Pressable
+            accessibilityRole="button"
+            disabled={!draft.trim()}
+            style={[styles.button, !draft.trim() && styles.disabled]}
+            onPress={add}
+          >
+            <Text style={styles.buttonText}>{t('questions.add')}</Text>
+          </Pressable>
+        </View>
+
+        <Text style={styles.label}>{t('questions.status')}</Text>
+        <Chips
+          options={(['open', 'answered', 'all'] as const).map((s) => ({ value: s, label: t(`questions.${s}`) }))}
+          selected={[filter.status]}
+          onToggle={(status) => setFilter({ ...filter, status })}
         />
-        <Pressable
-          accessibilityRole="button"
-          disabled={!draft.trim()}
-          style={[styles.button, !draft.trim() && styles.disabled]}
-          onPress={add}
-        >
-          <Text style={styles.buttonText}>{t('questions.add')}</Text>
-        </Pressable>
-      </View>
+        <Text style={styles.label}>{t('questions.topic')}</Text>
+        <Chips
+          options={[
+            { value: '*', label: t('reports.all') },
+            ...TOPICS.map((tp) => ({ value: tp, label: t(`topic.${tp}`) })),
+            ...subjects.map((s) => ({ value: `@${s}`, label: s })),
+          ]}
+          selected={[filter.subject ? `@${filter.subject}` : (filter.topic ?? '*')]}
+          onToggle={(v) => {
+            if (v === '*') setFilter({ ...filter, topic: null, subject: null });
+            else if (v.startsWith('@')) setFilter({ ...filter, topic: null, subject: v.slice(1) });
+            else setFilter({ ...filter, topic: v as Topic, subject: null });
+          }}
+        />
+        <Text style={styles.label}>{t('questions.order')}</Text>
+        <Chips
+          options={(['newest', 'oldest'] as const).map((o) => ({ value: o, label: t(`questions.${o}`) }))}
+          selected={[filter.order]}
+          onToggle={(order) => setFilter({ ...filter, order })}
+        />
 
-      <Text style={styles.label}>{t('questions.status')}</Text>
-      <Chips
-        options={(['open', 'answered', 'all'] as const).map((s) => ({ value: s, label: t(`questions.${s}`) }))}
-        selected={[filter.status]}
-        onToggle={(status) => setFilter({ ...filter, status })}
-      />
-      <Text style={styles.label}>{t('questions.topic')}</Text>
-      <Chips
-        options={[
-          { value: '*', label: t('reports.all') },
-          ...TOPICS.map((tp) => ({ value: tp, label: t(`topic.${tp}`) })),
-          ...subjects.map((s) => ({ value: `@${s}`, label: s })),
-        ]}
-        selected={[filter.subject ? `@${filter.subject}` : (filter.topic ?? '*')]}
-        onToggle={(v) => {
-          if (v === '*') setFilter({ ...filter, topic: null, subject: null });
-          else if (v.startsWith('@')) setFilter({ ...filter, topic: null, subject: v.slice(1) });
-          else setFilter({ ...filter, topic: v as Topic, subject: null });
-        }}
-      />
-      <Text style={styles.label}>{t('questions.order')}</Text>
-      <Chips
-        options={(['newest', 'oldest'] as const).map((o) => ({ value: o, label: t(`questions.${o}`) }))}
-        selected={[filter.order]}
-        onToggle={(order) => setFilter({ ...filter, order })}
-      />
-
-      {shown.length === 0 ? <Text style={styles.empty}>{t('questions.empty')}</Text> : null}
-      {shown.map((q) => (
-        <QuestionCard key={q.id} q={q} onChange={reload} visitLabel={visitFor(q)} />
-      ))}
-    </ScrollView>
+        {shown.length === 0 ? <Text style={styles.empty}>{t('questions.empty')}</Text> : null}
+        {shown.map((q) => (
+          <QuestionCard key={q.id} q={q} onChange={reload} visitLabel={visitFor(q)} />
+        ))}
+      </ScrollView>
+    </KeyboardSafe>
   );
 }
 

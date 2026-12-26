@@ -11,6 +11,7 @@ import { normalizeDate, SPECIALTIES } from '../../features/appointments/parse';
 import { addAppointment, fromIso, getAppointment, updateAppointment } from '../../features/appointments/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import { theme } from '../../theme';
+import { KeyboardSafe } from '../../components/KeyboardSafe';
 
 interface Form {
   date: string;
@@ -109,57 +110,59 @@ export default function AppointmentEdit() {
   );
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: id ? t('appt.editTitle') : t('appt.add') }} />
-      {params.quote ? (
-        <View style={styles.quote}>
-          <Text style={styles.label}>{t('visit.fromReport')}</Text>
-          <Text style={styles.quoteText}>„{params.quote}“</Text>
-        </View>
-      ) : null}
-      <DateField
-        label={t('appt.date')}
-        value={form.date}
-        onChange={(date) => setForm({ ...form, date, approx: false })}
-        error={errors.date ? t('appt.badDate') : undefined}
-      />
-      {form.approx ? (
+    <KeyboardSafe>
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: id ? t('appt.editTitle') : t('appt.add') }} />
+        {params.quote ? (
+          <View style={styles.quote}>
+            <Text style={styles.label}>{t('visit.fromReport')}</Text>
+            <Text style={styles.quoteText}>„{params.quote}“</Text>
+          </View>
+        ) : null}
+        <DateField
+          label={t('appt.date')}
+          value={form.date}
+          onChange={(date) => setForm({ ...form, date, approx: false })}
+          error={errors.date ? t('appt.badDate') : undefined}
+        />
+        {form.approx ? (
+          <Chips
+            wrap
+            options={[{ value: 'approx', label: t('appt.approxToggle') }]}
+            selected={['approx']}
+            onToggle={() => setForm({ ...form, approx: false })}
+          />
+        ) : null}
+        {form.approx ? <Text style={styles.hint}>{t('visit.approxHint')}</Text> : null}
+        <TimeField
+          label={t('appt.time')}
+          value={form.time}
+          onChange={(time) => setForm({ ...form, time })}
+          hint={t('time.hint')}
+          error={errors.time}
+        />
+        {field('doctor', t('appt.doctor'), { placeholder: 'dr …' })}
+        {field('institution', t('appt.institution'), { placeholder: 'KBC …, Dom zdravlja …' })}
+        {field('address', t('appt.address'))}
+        <Text style={styles.label}>{t('appt.specialty')}</Text>
         <Chips
           wrap
-          options={[{ value: 'approx', label: t('appt.approxToggle') }]}
-          selected={['approx']}
-          onToggle={() => setForm({ ...form, approx: false })}
+          selected={[form.specialty ?? '']}
+          options={[
+            { value: '', label: '—' },
+            ...SPECIALTIES.map((s) => ({ value: s.key, label: lang === 'sr' ? s.sr : s.en })),
+          ]}
+          onToggle={(v) => setForm({ ...form, specialty: v || null })}
         />
-      ) : null}
-      {form.approx ? <Text style={styles.hint}>{t('visit.approxHint')}</Text> : null}
-      <TimeField
-        label={t('appt.time')}
-        value={form.time}
-        onChange={(time) => setForm({ ...form, time })}
-        hint={t('time.hint')}
-        error={errors.time}
-      />
-      {field('doctor', t('appt.doctor'), { placeholder: 'dr …' })}
-      {field('institution', t('appt.institution'), { placeholder: 'KBC …, Dom zdravlja …' })}
-      {field('address', t('appt.address'))}
-      <Text style={styles.label}>{t('appt.specialty')}</Text>
-      <Chips
-        wrap
-        selected={[form.specialty ?? '']}
-        options={[
-          { value: '', label: '—' },
-          ...SPECIALTIES.map((s) => ({ value: s.key, label: lang === 'sr' ? s.sr : s.en })),
-        ]}
-        onToggle={(v) => setForm({ ...form, specialty: v || null })}
-      />
-      {field('note', t('appt.note'), { multiline: true })}
-      <Pressable accessibilityRole="button" style={styles.button} onPress={save}>
-        <Text style={styles.buttonText}>{t('appt.save')}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => router.back()}>
-        <Text style={styles.secondaryText}>{t('cancel')}</Text>
-      </Pressable>
-    </ScrollView>
+        {field('note', t('appt.note'), { multiline: true })}
+        <Pressable accessibilityRole="button" style={styles.button} onPress={save}>
+          <Text style={styles.buttonText}>{t('appt.save')}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => router.back()}>
+          <Text style={styles.secondaryText}>{t('cancel')}</Text>
+        </Pressable>
+      </ScrollView>
+    </KeyboardSafe>
   );
 }
 

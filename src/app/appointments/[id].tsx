@@ -19,6 +19,7 @@ import {
 import { weekdayOf } from '../../features/therapy/schedule';
 import { useI18n } from '../../i18n/I18nProvider';
 import { theme } from '../../theme';
+import { KeyboardSafe } from '../../components/KeyboardSafe';
 
 /** One appointment, with the questions to ask at it and their answers. */
 export default function AppointmentScreen() {
@@ -63,111 +64,113 @@ export default function AppointmentScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: t('visit.title') }} />
-      <View style={styles.card}>
-        <Text style={styles.when}>
-          {weekday}, {fromIso(appt.date)}.{appt.time ? ` ${t('appt.at')} ${appt.time}` : ''}
-        </Text>
-        <Text style={styles.body}>{[appt.doctor, specName].filter(Boolean).join(', ') || t('appt.doctorUnknown')}</Text>
-        {appt.institution || appt.address ? (
-          <Text style={styles.body}>{[appt.institution, appt.address].filter(Boolean).join(', ')}</Text>
-        ) : null}
-        {appt.note ? <Text style={styles.meta}>{appt.note}</Text> : null}
-        <View style={styles.row}>
-          {mapsUrl(appt.institution, appt.address) ? (
-            <Pressable
-              accessibilityRole="link"
-              style={[styles.small, styles.primary]}
-              onPress={() => openMaps(t, appt.institution, appt.address)}
-            >
-              <Label icon="pin" style={[styles.smallText, styles.primaryText]}>{t('appt.openMaps')}</Label>
-            </Pressable>
+    <KeyboardSafe>
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: t('visit.title') }} />
+        <View style={styles.card}>
+          <Text style={styles.when}>
+            {weekday}, {fromIso(appt.date)}.{appt.time ? ` ${t('appt.at')} ${appt.time}` : ''}
+          </Text>
+          <Text style={styles.body}>{[appt.doctor, specName].filter(Boolean).join(', ') || t('appt.doctorUnknown')}</Text>
+          {appt.institution || appt.address ? (
+            <Text style={styles.body}>{[appt.institution, appt.address].filter(Boolean).join(', ')}</Text>
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            style={styles.small}
-            onPress={() => router.push({ pathname: '/appointments/edit', params: { id: String(appt.id) } })}
-          >
-            <Label icon="edit" style={styles.smallText}>{t('appt.edit')}</Label>
-          </Pressable>
-          {appt.sourceType === 'document' && appt.sourceId ? (
+          {appt.note ? <Text style={styles.meta}>{appt.note}</Text> : null}
+          <View style={styles.row}>
+            {mapsUrl(appt.institution, appt.address) ? (
+              <Pressable
+                accessibilityRole="link"
+                style={[styles.small, styles.primary]}
+                onPress={() => openMaps(t, appt.institution, appt.address)}
+              >
+                <Label icon="pin" style={[styles.smallText, styles.primaryText]}>{t('appt.openMaps')}</Label>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               style={styles.small}
-              onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(appt.sourceId) } })}
+              onPress={() => router.push({ pathname: '/appointments/edit', params: { id: String(appt.id) } })}
             >
-              <Label icon="doc" style={styles.smallText}>{t('appt.referral')}</Label>
+              <Label icon="edit" style={styles.smallText}>{t('appt.edit')}</Label>
             </Pressable>
-          ) : null}
-        </View>
-      </View>
-
-      <Text style={styles.heading}>
-        {t('visit.questions')} ({openCount})
-      </Text>
-      <Text style={styles.note}>
-        {spec
-          ? t('visit.matchNote').replace('{who}', lang === 'sr' ? specialtyForSr(spec.key) : spec.en)
-          : t('visit.matchNoteNoSpecialty')}
-      </Text>
-      <Pressable
-        accessibilityRole="switch"
-        accessibilityState={{ checked: withAnswered }}
-        style={styles.toggle}
-        onPress={() => setWithAnswered(!withAnswered)}
-      >
-        <Label icon={withAnswered ? 'check' : 'stop'} style={styles.link}>
-          {t('visit.withAnswered')}
-        </Label>
-      </Pressable>
-      {mine.length === 0 ? <Text style={styles.empty}>{t('visit.none')}</Text> : null}
-      {mine.map((q) => (
-        <QuestionCard key={q.id} q={q} onChange={reload} visitId={appt.id} />
-      ))}
-
-      <TextInput
-        accessibilityLabel={t('visit.addPlaceholder')}
-        placeholder={t('visit.addPlaceholder')}
-        value={draft}
-        onChangeText={setDraft}
-        multiline
-        style={styles.input}
-      />
-      <Pressable
-        accessibilityRole="button"
-        disabled={!draft.trim()}
-        style={[styles.button, !draft.trim() && styles.disabled]}
-        onPress={add}
-      >
-        <Text style={styles.buttonText}>{t('questions.add')}</Text>
-      </Pressable>
-
-      {others.length ? (
-        <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => setPicking(!picking)}>
-          <Text style={styles.secondaryText}>
-            {picking ? t('visit.hideOthers') : `${t('visit.pickOthers')} (${others.length})`}
-          </Text>
-        </Pressable>
-      ) : null}
-      {picking
-        ? others.map((q) => (
-            <View key={q.id} style={styles.card}>
-              <Text style={styles.body}>{lang === 'sr' ? q.sr : q.en}</Text>
+            {appt.sourceType === 'document' && appt.sourceId ? (
               <Pressable
                 accessibilityRole="button"
-                style={[styles.small, styles.primary]}
-                onPress={async () => {
-                  await attachQuestion(db, q.id, appt.id);
-                  reload();
-                }}
+                style={styles.small}
+                onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(appt.sourceId) } })}
               >
-                <Text style={[styles.smallText, styles.primaryText]}>+ {t('visit.attach')}</Text>
+                <Label icon="doc" style={styles.smallText}>{t('appt.referral')}</Label>
               </Pressable>
-            </View>
-          ))
-        : null}
-    </ScrollView>
+            ) : null}
+          </View>
+        </View>
+
+        <Text style={styles.heading}>
+          {t('visit.questions')} ({openCount})
+        </Text>
+        <Text style={styles.note}>
+          {spec
+            ? t('visit.matchNote').replace('{who}', lang === 'sr' ? specialtyForSr(spec.key) : spec.en)
+            : t('visit.matchNoteNoSpecialty')}
+        </Text>
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: withAnswered }}
+          style={styles.toggle}
+          onPress={() => setWithAnswered(!withAnswered)}
+        >
+          <Label icon={withAnswered ? 'check' : 'stop'} style={styles.link}>
+            {t('visit.withAnswered')}
+          </Label>
+        </Pressable>
+        {mine.length === 0 ? <Text style={styles.empty}>{t('visit.none')}</Text> : null}
+        {mine.map((q) => (
+          <QuestionCard key={q.id} q={q} onChange={reload} visitId={appt.id} />
+        ))}
+
+        <TextInput
+          accessibilityLabel={t('visit.addPlaceholder')}
+          placeholder={t('visit.addPlaceholder')}
+          value={draft}
+          onChangeText={setDraft}
+          multiline
+          style={styles.input}
+        />
+        <Pressable
+          accessibilityRole="button"
+          disabled={!draft.trim()}
+          style={[styles.button, !draft.trim() && styles.disabled]}
+          onPress={add}
+        >
+          <Text style={styles.buttonText}>{t('questions.add')}</Text>
+        </Pressable>
+
+        {others.length ? (
+          <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => setPicking(!picking)}>
+            <Text style={styles.secondaryText}>
+              {picking ? t('visit.hideOthers') : `${t('visit.pickOthers')} (${others.length})`}
+            </Text>
+          </Pressable>
+        ) : null}
+        {picking
+          ? others.map((q) => (
+              <View key={q.id} style={styles.card}>
+                <Text style={styles.body}>{lang === 'sr' ? q.sr : q.en}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  style={[styles.small, styles.primary]}
+                  onPress={async () => {
+                    await attachQuestion(db, q.id, appt.id);
+                    reload();
+                  }}
+                >
+                  <Text style={[styles.smallText, styles.primaryText]}>+ {t('visit.attach')}</Text>
+                </Pressable>
+              </View>
+            ))
+          : null}
+      </ScrollView>
+    </KeyboardSafe>
   );
 }
 
