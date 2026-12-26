@@ -5,18 +5,23 @@ import { initWhisper, type WhisperContext } from 'whisper.rn/index';
 import { getSetting, setSetting } from '../../data/db';
 import { recordingUri } from './recordings';
 import { saveTranscript } from './store';
-import { cleanTranscript, toFilePath, toLatin } from './transcript';
+import { cleanTranscript, SILENCE_LEVEL, toFilePath, toLatin, wavLoudness } from './transcript';
 
 /**
  * Turns a recorded answer into text on the phone (whisper.cpp). The recording never leaves the
  * phone. The only network use is downloading the model once, after the user agrees.
  */
+/**
+ * The "small" multilingual model. "base" (60 MB) wrote Serbian with many wrong words
+ * ("preglet kod kar diologa"); "small" gets the same sentences right. It is larger and slower,
+ * so it is downloaded only once the user agrees, and an older model is removed after.
+ */
 export const MODEL = {
-  name: 'ggml-base-q5_1.bin',
+  name: 'ggml-small-q5_1.bin',
   // The official whisper.cpp models.
-  url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin',
-  bytes: 59707625,
-  sha256: '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898',
+  url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin',
+  bytes: 190085487,
+  sha256: 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb',
 };
 export const MODEL_MB = Math.round(MODEL.bytes / 1024 / 1024);
 
@@ -56,6 +61,10 @@ export async function downloadModel(onProgress: (fraction: number) => void, sign
   const dest = modelFile();
   if (dest.exists) dest.delete();
   tmp.move(dest);
+  // A model from an earlier version (ggml-base) is no longer used: free the space.
+  for (const item of modelDir().list()) {
+    if (item instanceof File && item.name.startsWith('ggml-') && item.name !== MODEL.name) item.delete();
+  }
 }
 
 let context: Promise<WhisperContext> | null = null;
@@ -167,6 +176,8 @@ export function transcribeFile(uri: string, onProgress?: (fraction: number) => v
   const run = queue.then(async () => {
     if (!context) context = initWhisper({ filePath: modelFile().uri });
     const ctx = await context;
+    const audio = new File(uri);
+    if (audio.exists && wavLoudness(await audio.bytes()) < SILENCE_LEVEL) return '';
     const { promise } = ctx.transcribe(toFilePath(uri), {
       language: 'sr',
       maxThreads: 4,

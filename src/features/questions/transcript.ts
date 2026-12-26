@@ -78,3 +78,47 @@ export function estimateSeconds(audioSeconds: number, ratio: number | null): num
 export function toFilePath(uri: string): string {
   return uri.startsWith('file:') ? decodeURIComponent(uri.replace(/^file:\/*/, '/')) : uri;
 }
+
+/**
+ * How loud the loudest 50 ms of a 16-bit PCM WAV is (RMS, 0–1). Whisper invents words for a
+ * silent recording, so a recording with no speech is not sent to it at all.
+ */
+export function wavLoudness(bytes: Uint8Array): number {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const tag = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
+  if (bytes.length < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return 0;
+  let at = 12;
+  let rate = 16000;
+  let start = -1;
+  let end = bytes.length;
+  while (at + 8 <= bytes.length) {
+    const size = view.getUint32(at + 4, true);
+    if (tag(at) === 'fmt ') rate = view.getUint32(at + 12, true) || rate;
+    if (tag(at) === 'data') {
+      start = at + 8;
+      end = Math.min(bytes.length, start + size || bytes.length);
+      break;
+    }
+    at += 8 + size + (size % 2);
+  }
+  if (start < 0) return 0;
+  const window = Math.max(1, Math.round(rate / 20));
+  let best = 0;
+  let sum = 0;
+  let n = 0;
+  for (let i = start; i + 1 < end; i += 2) {
+    const v = view.getInt16(i, true) / 32768;
+    sum += v * v;
+    n += 1;
+    if (n === window) {
+      best = Math.max(best, Math.sqrt(sum / n));
+      sum = 0;
+      n = 0;
+    }
+  }
+  if (n > 0) best = Math.max(best, Math.sqrt(sum / n));
+  return best;
+}
+
+/** Below this the recording holds no speech (a quiet voice near the phone is around 0.03–0.3). */
+export const SILENCE_LEVEL = 0.01;
