@@ -16,9 +16,17 @@ export type Intent =
   | 'allowed';
 
 /** Lowercase and strip Serbian diacritics so "šta" and "sta" match the same. */
+const CYR: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'dj', е: 'e', ж: 'z', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l',
+  љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'c', у: 'u', ф: 'f', х: 'h',
+  ц: 'c', ч: 'c', џ: 'dz', ш: 's',
+};
+
+/** Also Cyrillic: "Да ли је нормално" matches the same as "da li je normalno". */
 export function normalize(text: string): string {
   return text
     .toLowerCase()
+    .replace(/[а-шђјљњћџ]/g, (c) => CYR[c] ?? c)
     .replace(/đ/g, 'dj')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
@@ -33,9 +41,11 @@ const MEDICAL_OPINION = [
   // Serbian
   /sta mi je\b/, /da li je (to )?(opasno|ozbiljno|normalno|lose)/, /da li (je )?treba da (prestanem|povecam|smanjim|preskocim|promenim)/,
   /da li (da|mogu da) (prestanem|povecam|smanjim|preskocim|promenim|uzmem jos)/, /dijagnoz/, /simptom/,
+  /da li (je|su|mi je|mi su) .*\b(normal\w*|dobar|dobr[aio]|los[aei]?|visok\w*|nizak|nisk\w*|u granicama|u redu|povisen\w*|snizen\w*)\b/,
+  /da li (je|su|mi je|mi su) .*\b(normal\w*|dobar|dobr[aio]|los[aei]?|visok\w*|nizak|nisk\w*|u granicama|u redu|povisen\w*|snizen\w*)\b/,
   /\bboli me\b/, /\bbol(ovi)? u\b/, /da li imam\b/, /da li je ovaj nalaz (dobar|los)/, /koliko je ozbiljn/,
   // English
-  /what'?s wrong with me/, /is (it|this) (dangerous|serious|normal|bad)/, /should i (stop|increase|reduce|skip|change)/,
+  /what'?s wrong with me/, /is (it|this) (dangerous|serious|normal|bad)/, /is my .* (normal|ok|okay|high|low|good|bad)\b/, /should i (stop|increase|reduce|skip|change)/,
   /diagnos/, /symptom/, /do i have\b/, /\bit hurts\b/, /\bpain in\b/, /is (my|this) result (good|bad)/,
 ];
 

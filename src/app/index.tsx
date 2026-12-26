@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardSafe } from '../components/KeyboardSafe';
+import { loadMilaData } from '../features/nurse/data';
 import { gpReminderText, pendingPrescriptions } from '../components/GpReminder';
 import { listTherapy, syncPrescribing } from '../features/therapy/store';
 import { KindPicker } from '../components/KindPicker';
@@ -110,8 +111,12 @@ export default function ChatScreen() {
       return;
     }
     // TODO(phase 2): contacts come from the patient's profile.
-    const reply = await respond(text, { lang, contacts: [], fallback: t('aiNotConnected') });
-    setMessages((m) => [...m, { id: `n${now}`, author: 'nurse', body: reply }]);
+    const data = await loadMilaData(db, lang);
+    const reply = respond(text, { lang, contacts: [], data });
+    setMessages((m) => [
+      ...m,
+      { id: `n${now}`, author: 'nurse', body: reply.body, links: reply.links.map((l) => ({ label: l.label, href: l.href as Href })) },
+    ]);
   }
 
   function setApptState(id: string, state: 'saved' | 'declined', savedId?: number) {
