@@ -49,3 +49,23 @@ test('a reminder that would ring after midnight for an early time stays on its d
   assert.equal(r[0].at.getHours(), 23);
   assert.equal(r[0].at.getMinutes(), 55);
 });
+
+test('both 10 minutes before and at the time; a dose already marked is not reminded', () => {
+  const items = [item(1, 'Concor', { times: ['08:00'] }), item(2, 'Tritace', { times: ['08:00'] })];
+  const now = new Date(2026, 11, 9, 7, 55);
+  const r = planReminders(items, now, 1, 10, { atTime: true });
+  // 07:50 has passed: only the one at 08:00 is left today.
+  assert.deepEqual(r.map((x) => [x.key, x.phase, x.sr.title]), [['2026-12-09 08:00 due', 'due', 'Sada, u 08:00']]);
+  const marked = planReminders(items, new Date(2026, 11, 9, 6, 0), 1, 10, {
+    atTime: true,
+    marked: (id) => id === 1,
+  });
+  assert.deepEqual(marked.map((x) => [x.phase, x.sr.body]), [
+    ['before', 'Tritace 5 mg'],
+    ['due', 'Tritace 5 mg'],
+  ]);
+  assert.equal(
+    planReminders(items, new Date(2026, 11, 9, 6, 0), 1, 10, { atTime: true, marked: () => true }).length,
+    0,
+  );
+});

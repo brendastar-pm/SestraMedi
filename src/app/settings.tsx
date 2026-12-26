@@ -7,6 +7,7 @@ import { theme } from '../theme';
 const ITEMS: MenuItem[] = [
   { label: 'section.privacy', desc: 'settings.desc.privacy', href: '/privacy', icon: 'lock' },
   { label: 'section.language', desc: 'settings.desc.language', href: '/language', icon: 'globe' },
+  { label: 'section.alarms', desc: 'settings.desc.alarms', href: '/alarms', icon: 'bell' },
 ];
 
 /** Privacy and data (including the speech model, "glas") and language. */

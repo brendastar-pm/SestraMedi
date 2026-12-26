@@ -1,7 +1,9 @@
-import { router, type Href } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardSafe } from '../components/KeyboardSafe';
+import { DoseReminderCard } from '../components/DoseReminderCard';
+import type { DoseData } from '../features/therapy/notify';
 import { loadMilaData } from '../features/nurse/data';
 import { gpReminderText, pendingPrescriptions } from '../components/GpReminder';
 import { listTherapy, syncPrescribing } from '../features/therapy/store';
@@ -52,6 +54,8 @@ interface Message {
   kindOf?: { docId: number; kind: DocKind };
   /** Places in the app this message is about: where the label appears in the text, it becomes a link. */
   links?: { label: string; href: Href }[];
+  /** A medicine reminder opened from its notification. */
+  dose?: DoseData;
 }
 
 
@@ -80,6 +84,17 @@ export default function ChatScreen() {
   const { upload, busy, progress } = useDocumentUpload();
   // TODO(phase 1): load and save messages in the encrypted database.
   const [messages, setMessages] = useState<Message[]>([{ id: 'greeting', author: 'nurse', body: t('nurseGreeting') }]);
+
+  // Opened from a medicine reminder: the reminder comes into the chat, once per reminder.
+  const params = useLocalSearchParams<{ reminder?: string }>();
+  const [shownReminder, setShownReminder] = useState<string | undefined>(undefined);
+  if (params.reminder && params.reminder !== shownReminder) {
+    setShownReminder(params.reminder);
+    const [date, time, ids] = params.reminder.split('|');
+    const dose: DoseData = { kind: 'therapy', date, time, itemIds: (ids ?? '').split(',').filter(Boolean).map(Number) };
+    const id = `r${params.reminder}`;
+    setMessages((m) => (m.some((x) => x.id === id) ? m : [...m, { id, author: 'nurse', body: '', dose }]));
+  }
 
   // A specialist's medicine still waiting for the GP: Mila reminds once, when the chat opens.
   useEffect(() => {
@@ -334,6 +349,13 @@ export default function ChatScreen() {
                     </View>
                   </Pressable>
                 ) : null}
+              </View>
+            );
+          }
+          if (item.dose) {
+            return (
+              <View style={[bubbleStyle, styles.card]}>
+                <DoseReminderCard dose={item.dose} />
               </View>
             );
           }
