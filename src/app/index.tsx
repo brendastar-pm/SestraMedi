@@ -2,6 +2,8 @@ import { router, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardSafe } from '../components/KeyboardSafe';
+import { gpReminderText, pendingPrescriptions } from '../components/GpReminder';
+import { listTherapy, syncPrescribing } from '../features/therapy/store';
 import { KindPicker } from '../components/KindPicker';
 import { useDictation } from '../components/useDictation';
 import { Icon } from '../components/ui/Icon';
@@ -76,6 +78,20 @@ export default function ChatScreen() {
   const { upload, busy, progress } = useDocumentUpload();
   // TODO(phase 1): load and save messages in the encrypted database.
   const [messages, setMessages] = useState<Message[]>([{ id: 'greeting', author: 'nurse', body: t('nurseGreeting') }]);
+
+  // A specialist's medicine still waiting for the GP: Mila reminds once, when the chat opens.
+  useEffect(() => {
+    syncPrescribing(db)
+      .then(() => listTherapy(db))
+      .then((items) => {
+        if (!pendingPrescriptions(items).length) return;
+        const body = `${gpReminderText(items, lang)} ${t('therapy.chatBook')}`;
+        setMessages((m) => (m.some((x) => x.id === 'gp') ? m : [...m, { id: 'gp', author: 'nurse', body }]));
+      })
+      .catch((e) => console.warn('GP reminder failed', e));
+    // Once per opening of the chat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db]);
   const dictation = useDictation((text) => setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text)));
 
   async function send() {

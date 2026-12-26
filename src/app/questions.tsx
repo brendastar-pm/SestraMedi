@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { ScreenTitle } from '../components/ui/ScreenTitle';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
@@ -19,6 +19,8 @@ import {
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
 import { KeyboardSafe } from '../components/KeyboardSafe';
+import { Badge } from '../components/ui/Badge';
+import { groupByDoctor, title } from '../features/questions/groups';
 
 const TOPICS: Topic[] = ['therapy', 'results', 'schedule', 'appointments', 'documents', 'other'];
 
@@ -48,6 +50,10 @@ export default function QuestionsScreen() {
   );
   if (!questions) return null;
   const shown = filterQuestions(questions, filter);
+  const groups = groupByDoctor(shown, visits, (k) => {
+    const spec = specialtyByKey(k);
+    return spec ? (lang === 'sr' ? spec.sr : spec.en) : k;
+  });
 
   /** The first upcoming appointment the question will be asked at. */
   function visitFor(q: Question) {
@@ -121,8 +127,44 @@ export default function QuestionsScreen() {
         />
 
         {shown.length === 0 ? <Text style={styles.empty}>{t('questions.empty')}</Text> : null}
-        {shown.map((q) => (
-          <QuestionCard key={q.id} q={q} onChange={reload} visitLabel={visitFor(q)} />
+        {groups.map((g) => (
+          <View key={g.key} style={styles.group}>
+            <View style={styles.groupHead}>
+              <View style={styles.groupTitleRow}>
+                <Text accessibilityRole="header" style={styles.groupTitle}>
+                  {g.key === 'none'
+                    ? t('questions.noDoctor')
+                    : title(g, (k) => {
+                        const spec = specialtyByKey(k);
+                        return spec ? (lang === 'sr' ? spec.sr : spec.en) : k;
+                      })}
+                </Text>
+                <Badge
+                  label={t('questions.count').replace('{n}', String(g.open))}
+                  tone={g.open ? 'info' : 'neutral'}
+                />
+              </View>
+              {g.next ? (
+                <Pressable
+                  accessibilityRole="link"
+                  style={styles.source}
+                  onPress={() =>
+                    router.push({ pathname: '/appointments/[id]', params: { id: String(g.next!.id) } })
+                  }
+                >
+                  <Text style={styles.link}>
+                    {t('questions.nextVisit')}: {fromIso(g.next.date)}
+                    {g.next.time ? ` ${t('appt.at')} ${g.next.time}` : ''}
+                  </Text>
+                </Pressable>
+              ) : g.key !== 'none' ? (
+                <Text style={styles.meta}>{t('questions.noVisit')}</Text>
+              ) : null}
+            </View>
+            {g.questions.map((q) => (
+              <QuestionCard key={q.id} q={q} onChange={reload} visitLabel={visitFor(q)} />
+            ))}
+          </View>
         ))}
       </ScrollView>
     </KeyboardSafe>
@@ -162,6 +204,10 @@ const styles = StyleSheet.create({
     gap: theme.space.sm,
   },
   answered: { opacity: 0.75 },
+  group: { gap: theme.space.sm, marginTop: theme.space.md },
+  groupHead: { gap: 2 },
+  groupTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, flexWrap: 'wrap' },
+  groupTitle: { ...theme.type.title, color: theme.color.text, flexShrink: 1 },
   meta: { fontSize: theme.font.small, color: theme.color.textMuted },
   question: { fontSize: theme.font.body, color: theme.color.text, fontWeight: '600' },
   source: { minHeight: 44, justifyContent: 'center' },

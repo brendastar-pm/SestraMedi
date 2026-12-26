@@ -7,7 +7,7 @@ import { Chips } from '../../components/Chips';
 import { DateField } from '../../components/ui/DateField';
 import { TimeField } from '../../components/ui/TimeField';
 import { checkTime, timeToField } from '../../features/forms/datetime';
-import { normalizeDate, SPECIALTIES } from '../../features/appointments/parse';
+import { normalizeDate, SPECIALTY_CHOICES } from '../../features/appointments/parse';
 import { addAppointment, fromIso, getAppointment, updateAppointment } from '../../features/appointments/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import { theme } from '../../theme';
@@ -150,7 +150,7 @@ export default function AppointmentEdit() {
           selected={[form.specialty ?? '']}
           options={[
             { value: '', label: '—' },
-            ...SPECIALTIES.map((s) => ({ value: s.key, label: lang === 'sr' ? s.sr : s.en })),
+            ...SPECIALTY_CHOICES.map((s) => ({ value: s.key, label: lang === 'sr' ? s.sr : s.en })),
           ]}
           onToggle={(v) => setForm({ ...form, specialty: v || null })}
         />

@@ -9,6 +9,7 @@ import { KIND_ICON_NAME, durationText, frequencyText, reasonText, rulesText } fr
 import {
   getTherapyItem,
   setTherapyChoice,
+  setPrescribed,
   setTherapyStopped,
   updateTherapyItem,
   type TherapyItem,
@@ -17,6 +18,9 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
 import { theme } from '../../theme';
 import { KeyboardSafe } from '../../components/KeyboardSafe';
+import { Badge } from '../../components/ui/Badge';
+import { Button as UiButton } from '../../components/ui/Button';
+import { formatDmy } from '../../features/forms/datetime';
 
 /** One therapy item: what it is, where it came from, and when it is taken. */
 export default function TherapyItemScreen() {
@@ -59,6 +63,41 @@ export default function TherapyItemScreen() {
         </View>
 
         {item.needsReview ? <Label icon="alert" style={styles.warning}>{t('therapy.reviewHint')}</Label> : null}
+        {item.prescribedStatus ? (
+          <View style={styles.gpBox}>
+            {item.prescribedStatus === 'pending' ? (
+              <>
+                <Badge icon="clock" tone="attention" label={t('therapy.waitingGp')} />
+                <Text style={styles.gpText}>{t('therapy.gpNote')}</Text>
+                <UiButton
+                  label={t('therapy.markPrescribed')}
+                  icon="check"
+                  onPress={async () => {
+                    await setPrescribed(db, item.id, formatDmy(new Date()));
+                    reload();
+                  }}
+                />
+              </>
+            ) : (
+              <>
+                <Badge
+                  icon="check"
+                  tone="success"
+                  label={`${t('therapy.prescribedByGp')}${item.prescribedOn ? ` ${item.prescribedOn}` : ''}`}
+                />
+                <UiButton
+                  label={t('therapy.markPending')}
+                  variant="secondary"
+                  compact
+                  onPress={async () => {
+                    await setPrescribed(db, item.id, null);
+                    reload();
+                  }}
+                />
+              </>
+            )}
+          </View>
+        ) : null}
         {item.edited ? <Label icon="edit" style={styles.muted}>{t('therapy.edited')}</Label> : null}
 
         {editing ? (
@@ -213,6 +252,8 @@ function Button(props: { label: string; onPress: () => void; secondary?: boolean
 }
 
 const styles = StyleSheet.create({
+  gpBox: { gap: theme.space.sm, padding: theme.space.md, borderRadius: theme.radii.card, backgroundColor: theme.color.surface },
+  gpText: { ...theme.type.body, color: theme.color.text },
   page: { padding: theme.space.md, gap: theme.space.md, paddingBottom: theme.space.lg * 2 },
   header: { flexDirection: 'row', alignItems: 'center', gap: theme.space.md },
   icon: {

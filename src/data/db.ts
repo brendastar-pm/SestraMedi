@@ -143,6 +143,11 @@ const MIGRATIONS: string[] = [
    );
    ALTER TABLE appointments ADD COLUMN approx INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE appointments ADD COLUMN quote TEXT;`,
+  // 11: a specialist's medicine waits for the general practitioner to prescribe it.
+  `ALTER TABLE therapy_items ADD COLUMN prescribed_status TEXT;
+   ALTER TABLE therapy_items ADD COLUMN prescribed_on TEXT;
+   ALTER TABLE therapy_items ADD COLUMN prescribing_checked INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE therapy_items ADD COLUMN recommended_by TEXT;`,
 ];
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {

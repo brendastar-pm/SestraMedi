@@ -4,7 +4,7 @@ import { deleteRecordingsWhere, keepRecording, removeRecording } from './recordi
 import { listAppointments, listReferrals } from '../appointments/store';
 import { listDocuments } from '../documents/store';
 import { findTakenDate, isResult, resultValues } from '../reports/labs';
-import { listTherapy } from '../therapy/store';
+import { listTherapy, syncPrescribing } from '../therapy/store';
 import { proposeQuestions, type Topic } from './auto';
 
 /** A question for the doctor, kept in the encrypted database. */
@@ -98,6 +98,7 @@ async function referralFacts(db: SQLiteDatabase) {
 }
 
 export async function syncProposedQuestions(db: SQLiteDatabase): Promise<void> {
+  await syncPrescribing(db);
   const therapy = await listTherapy(db);
   const docs = await listDocuments(db);
   const proposed = proposeQuestions(

@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { findDiagnosis, extractTherapy, type TherapyKind } from './extract';
+import { findAuthorSpecialty, specialtyByKey } from '../appointments/parse';
+import { genitive, gpQuestion, initialStatus, type PrescribedStatus } from './prescribing';
 import {
   DEFAULT_ANCHORS,
   endDate,
@@ -41,6 +43,12 @@ export interface TherapyItem {
   active: boolean;
   /** dd.mm.yyyy, when a duration was written. */
   endDate: string | null;
+  /** A specialist's medicine: waiting for the general practitioner, or prescribed by them. */
+  prescribedStatus: PrescribedStatus;
+  /** dd.mm.yyyy, when the user marked it prescribed. */
+  prescribedOn: string | null;
+  /** The specialty of the doctor who recommended it (specialty key), when read. */
+  recommendedBy: string | null;
 }
 
 interface Row {
@@ -61,6 +69,9 @@ interface Row {
   stopped: number;
   shift_minutes: number;
   weekday: number | null;
+  prescribed_status: string | null;
+  prescribed_on: string | null;
+  recommended_by: string | null;
 }
 
 function pad(n: number): string {
@@ -101,6 +112,9 @@ function fromRow(r: Row, today: Date): TherapyItem {
     }),
     active: isActive(start, parsed, today, !!r.stopped),
     endDate: end ? ddmmyyyy(end) : null,
+    prescribedStatus: (r.prescribed_status as PrescribedStatus) ?? null,
+    prescribedOn: r.prescribed_on,
+    recommendedBy: r.recommended_by,
   };
 }
 
@@ -206,4 +220,63 @@ export async function setTherapyStopped(db: SQLiteDatabase, id: number, stopped:
 
 export async function deleteTherapyForDocument(db: SQLiteDatabase, documentId: number): Promise<void> {
   await db.runAsync('DELETE FROM therapy_items WHERE document_id = ?', documentId);
+}
+
+/**
+ * Marks each medicine a specialist recommended as waiting for the general practitioner, once,
+ * and puts a question for the GP on the list for each one still waiting.
+ */
+export async function syncPrescribing(db: SQLiteDatabase): Promise<void> {
+  const rows = await db.getAllAsync<{ id: number; kind: string; text: string | null; doc_kind: string | null }>(
+    `SELECT t.id, t.kind, d.extracted_text AS text, COALESCE(d.kind_override, d.kind) AS doc_kind
+     FROM therapy_items t LEFT JOIN documents d ON d.id = t.document_id
+     WHERE t.prescribing_checked = 0`,
+  );
+  for (const r of rows) {
+    const author = findAuthorSpecialty(r.text ?? '')?.key ?? null;
+    const status = initialStatus(r.kind as TherapyKind, author, r.doc_kind ?? '');
+    await db.runAsync(
+      'UPDATE therapy_items SET prescribed_status = ?, recommended_by = ?, prescribing_checked = 1 WHERE id = ?',
+      status,
+      author,
+      r.id,
+    );
+  }
+  // One question for the GP per waiting medicine; answered once it is prescribed.
+  const pending = await db.getAllAsync<{ id: number; name: string; dose: string | null; text: string | null }>(
+    `SELECT t.id, t.name, t.dose, d.extracted_text AS text FROM therapy_items t
+     LEFT JOIN documents d ON d.id = t.document_id
+     WHERE t.prescribed_status = 'pending' AND t.stopped = 0
+       AND NOT EXISTS (SELECT 1 FROM questions q WHERE q.auto_key = 'gp-rx:' || t.id)`,
+  );
+  for (const p of pending) {
+    const spec = specialtyByKey(findAuthorSpecialty(p.text ?? '')?.key);
+    const sr = gpQuestion({ name: p.name, dose: p.dose, specialty: spec?.key ?? null }, spec ? genitive(spec.sr) : null, 'sr');
+    const en = gpQuestion({ name: p.name, dose: p.dose, specialty: spec?.key ?? null }, spec?.en ?? null, 'en');
+    await db.runAsync(
+      `INSERT INTO questions (auto_key, text_sr, text_en, topic, source_type, source_id, specialty)
+       VALUES (?, ?, ?, 'therapy', 'therapy', ?, 'gp')`,
+      `gp-rx:${p.id}`,
+      sr,
+      en,
+      p.id,
+    );
+  }
+}
+
+/** The user says the GP prescribed it (date: dd.mm.yyyy), or takes that back (null). */
+export async function setPrescribed(db: SQLiteDatabase, id: number, date: string | null): Promise<void> {
+  await db.runAsync(
+    'UPDATE therapy_items SET prescribed_status = ?, prescribed_on = ? WHERE id = ?',
+    date ? 'prescribed' : 'pending',
+    date,
+    id,
+  );
+  await db.runAsync(
+    `UPDATE questions SET answered = ?, answered_at = CASE WHEN ? THEN datetime('now') ELSE NULL END
+     WHERE auto_key = ?`,
+    date ? 1 : 0,
+    date ? 1 : 0,
+    `gp-rx:${id}`,
+  );
 }

@@ -18,7 +18,14 @@ import {
 } from '../../features/therapy/filters';
 import { KIND_ICON_NAME, frequencyText } from '../../features/therapy/labels';
 import { duplicateNames, weekdayOf } from '../../features/therapy/schedule';
-import { listTherapy, readTherapyFromNewDocuments, type TherapyItem } from '../../features/therapy/store';
+import {
+  listTherapy,
+  readTherapyFromNewDocuments,
+  syncPrescribing,
+  type TherapyItem,
+} from '../../features/therapy/store';
+import { specialtyByKey } from '../../features/appointments/parse';
+import { genitive, reminderText } from '../../features/therapy/prescribing';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
 import { theme } from '../../theme';
@@ -35,7 +42,7 @@ function toggle<T>(list: T[], v: T): T[] {
 /** Everything the doctors prescribed, read from the documents, each item linked to its source. */
 export default function TherapyScreen() {
   const db = useSQLiteContext();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [items, setItems] = useState<TherapyItem[] | null>(null);
   const [filter, setFilter] = useState<TherapyFilter>(EMPTY_FILTER);
   const [showFilters, setShowFilters] = useState(false);
@@ -44,6 +51,7 @@ export default function TherapyScreen() {
   useFocusEffect(
     useCallback(() => {
       readTherapyFromNewDocuments(db)
+        .then(() => syncPrescribing(db))
         .then(() => listTherapy(db))
         .then(setItems)
         .catch((e) => console.warn('Loading therapy failed', e));
@@ -53,6 +61,13 @@ export default function TherapyScreen() {
   if (!items) return null;
   const shown = items.filter((i) => matches(i, filter));
   const active = shown.filter((i) => i.active);
+  const current = active.filter((i) => i.kind === 'medication' && i.prescribedStatus !== 'pending');
+  const pending = active.filter((i) => i.kind === 'medication' && i.prescribedStatus === 'pending');
+  const advice = active.filter((i) => i.kind !== 'medication');
+  const pendingFrom = pending
+    .map((i) => specialtyByKey(i.recommendedBy))
+    .filter((x): x is NonNullable<typeof x> => !!x)
+    .map((sp) => (lang === 'sr' ? genitive(sp.sr) : sp.en));
   const ended = shown.filter((i) => !i.active);
   const dupes = duplicateNames(items.filter((i) => i.active));
   const filtered = JSON.stringify(filter) !== JSON.stringify(EMPTY_FILTER);
@@ -129,9 +144,41 @@ export default function TherapyScreen() {
 
         {view === 'list' ? (
           <>
-            {active.length ? <Text style={styles.heading}>{t('therapy.active')}</Text> : null}
-            {active.map((i) => (
-              <Row key={i.id} item={i} duplicate={dupes.has(fold(i.name))} />
+            {current.length ? (
+              <Text accessibilityRole="header" style={styles.heading}>
+                {t('therapy.current')}
+              </Text>
+            ) : null}
+            {current.map((i) => (
+              <Row key={i.id} item={i} duplicate={dupes.has(fold(i.name))} full />
+            ))}
+            {pending.length ? (
+              <>
+                <Text accessibilityRole="header" style={styles.heading}>
+                  {t('therapy.pendingTitle')}
+                </Text>
+                <View style={styles.pendingBox}>
+                  <Text style={styles.pendingText}>{reminderText(pendingFrom, lang)}</Text>
+                  <Pressable
+                    accessibilityRole="link"
+                    style={styles.pendingLink}
+                    onPress={() => router.push('/appointments')}
+                  >
+                    <Text style={styles.link}>{t('therapy.bookGp')}</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : null}
+            {pending.map((i) => (
+              <Row key={i.id} item={i} duplicate={dupes.has(fold(i.name))} full />
+            ))}
+            {advice.length ? (
+              <Text accessibilityRole="header" style={styles.heading}>
+                {t('therapy.advice')}
+              </Text>
+            ) : null}
+            {advice.map((i) => (
+              <Row key={i.id} item={i} duplicate={false} />
             ))}
             {ended.length ? <Text style={styles.heading}>{t('therapy.ended')}</Text> : null}
             {ended.map((i) => (
@@ -158,8 +205,24 @@ export default function TherapyScreen() {
   );
 }
 
-function Row({ item, duplicate, times }: { item: TherapyItem; duplicate: boolean; times?: boolean }) {
+function Row({
+  item,
+  duplicate,
+  times,
+  full,
+}: {
+  item: TherapyItem;
+  duplicate: boolean;
+  times?: boolean;
+  full?: boolean;
+}) {
   const { t } = useI18n();
+  const period = [
+    item.startDate ? `${t('therapy.since')} ${item.startDate}` : '',
+    item.endDate ? t('therapy.until').replace('{date}', item.endDate) : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const origin = [item.doctor, item.startDate].filter(Boolean).join(' · ');
   return (
     <Pressable
@@ -180,9 +243,33 @@ function Row({ item, duplicate, times }: { item: TherapyItem; duplicate: boolean
         ) : (
           <Text style={styles.detail}>{t(`kind.${item.kind}`)}</Text>
         )}
-        {origin ? <Text style={styles.origin}>{origin}</Text> : null}
-        {item.needsReview || duplicate ? (
+        {full && item.plan.times.length ? (
+          <Text style={styles.detail}>
+            {t('therapy.at')} {item.plan.times.join(', ')}
+          </Text>
+        ) : null}
+        {full && period ? <Text style={styles.detail}>{period}</Text> : null}
+        {full ? (
+          item.doctor ? (
+            <Text style={styles.origin}>
+              {t('therapy.prescriber')}: {item.doctor}
+            </Text>
+          ) : null
+        ) : origin ? (
+          <Text style={styles.origin}>{origin}</Text>
+        ) : null}
+        {item.prescribedStatus || item.needsReview || duplicate ? (
           <View style={styles.badges}>
+            {item.prescribedStatus === 'pending' ? (
+              <Badge icon="clock" tone="attention" label={t('therapy.waitingGp')} />
+            ) : null}
+            {item.prescribedStatus === 'prescribed' ? (
+              <Badge
+                icon="check"
+                tone="success"
+                label={`${t('therapy.prescribedByGp')}${item.prescribedOn ? ` ${item.prescribedOn}` : ''}`}
+              />
+            ) : null}
             {item.needsReview ? <Badge icon="alert" tone="attention" label={t('therapy.review')} /> : null}
             {duplicate ? <Badge icon="alert" tone="attention" label={t('therapy.duplicate')} /> : null}
           </View>
@@ -250,4 +337,13 @@ const styles = StyleSheet.create({
   detail: { fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
   origin: { fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.xs, paddingTop: 4 },
+  pendingBox: {
+    padding: theme.space.md,
+    borderRadius: theme.radii.card,
+    backgroundColor: theme.color.attentionBg,
+    gap: 4,
+  },
+  pendingText: { ...theme.type.body, color: theme.color.attentionText },
+  pendingLink: { minHeight: theme.touchMin, justifyContent: 'center' },
+  link: { ...theme.type.strong, color: theme.color.primary, textDecorationLine: 'underline' },
 });

@@ -13,7 +13,7 @@ import {
   normalizeDate,
   parseReferral,
   parseReferralDictation,
-  SPECIALTIES,
+  SPECIALTY_CHOICES,
   specialtyByKey,
   specialtyForSr,
 } from '../../features/appointments/parse';
@@ -176,7 +176,7 @@ export default function ReferralEdit() {
         <Chips
           wrap
           selected={[form.specialty ?? '']}
-          options={SPECIALTIES.map((s) => ({ value: s.key, label: lang === 'sr' ? s.sr : s.en }))}
+          options={SPECIALTY_CHOICES.map((s) => ({ value: s.key, label: lang === 'sr' ? s.sr : s.en }))}
           onToggle={(v) => setForm({ ...form, specialty: v === form.specialty ? null : v })}
         />
         {text('doctor', t('referral.fDoctor'), 'dr …')}

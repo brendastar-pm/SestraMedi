@@ -21,7 +21,8 @@ import {
   type DayPlan,
 } from '../features/therapy/day';
 import { KIND_ICON_NAME, reasonText } from '../features/therapy/labels';
-import { listTherapy, readTherapyFromNewDocuments, type TherapyItem } from '../features/therapy/store';
+import { listTherapy, readTherapyFromNewDocuments, type TherapyItem, syncPrescribing } from '../features/therapy/store';
+import { GpReminder } from '../components/GpReminder';
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
 
@@ -58,6 +59,7 @@ export default function ScheduleScreen() {
   useFocusEffect(
     useCallback(() => {
       readTherapyFromNewDocuments(db)
+        .then(() => syncPrescribing(db))
         .then(() => Promise.all([listTherapy(db), syncReferralAppointments(db).then(() => listAppointments(db))]))
         .then(([all, appts]) => {
           setItems(all);
@@ -115,6 +117,7 @@ export default function ScheduleScreen() {
           <Icon name="chevron" />
         </Pressable>
       </View>
+      {isToday ? <GpReminder items={items} /> : null}
       <View style={styles.modeRow}>
         <Chips
           options={[
