@@ -454,3 +454,166 @@ export function normalizeTime(input: string): string | null | undefined {
   if (!m || Number(m[1]) > 23 || Number(m[2] ?? 0) > 59) return undefined;
   return `${pad(Number(m[1]))}:${m[2] ?? '00'}`;
 }
+
+// ---------- Next visit written in a doctor's report ----------
+
+export interface NextVisit {
+  /** dd.mm.yyyy; for "za 3 meseca" counted from the report date, so only approximate. */
+  date: string;
+  /** HH:MM */
+  time?: string;
+  /** True when the report gives a period ("za 3 meseca") and not a date. */
+  approx: boolean;
+  /** The report's own words, as read. */
+  quote: string;
+}
+
+const NUMBER_WORDS: Record<string, number> = {
+  jedan: 1,
+  jednu: 1,
+  jedno: 1,
+  dva: 2,
+  dve: 2,
+  tri: 3,
+  cetiri: 4,
+  pet: 5,
+  sest: 6,
+  sedam: 7,
+  osam: 8,
+  devet: 9,
+  deset: 10,
+  dvanaest: 12,
+};
+
+const VISIT_RE =
+  /\b(kontrol[aeuo]|kontrolni pregled|kontrolnom pregledu|ponovni pregled|ponovan pregled|sledeci pregled|naredni pregled|sledeca kontrola|naredna kontrola|zakazan[aoi]?\b|zakazuje se|javiti se|ponovo se javiti|ponovo za)/;
+const PERIOD_RE =
+  /\bza\s+(\d{1,2}|jedan|jednu|jedno|dva|dve|tri|cetiri|pet|sest|sedam|osam|devet|deset|dvanaest|pola)?\s*-?\s*(dan[a]?|nedelj[aeu]?|sedmic[aeu]?|mesec[ai]?|meseci|godin[aeu]|godinu)\b/;
+const TIME_AFTER_RE = /^\.?\s*(?:godine\s*)?(?:,\s*)?(?:u|od|at)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:h|cas|casova|sati)?\b/;
+
+function addPeriod(base: Date, n: number, unit: string): Date {
+  const d = new Date(base);
+  if (unit.startsWith('dan')) d.setDate(d.getDate() + n);
+  else if (unit.startsWith('nedelj') || unit.startsWith('sedmic')) d.setDate(d.getDate() + n * 7);
+  else if (unit.startsWith('mesec')) d.setMonth(d.getMonth() + n);
+  else d.setFullYear(d.getFullYear() + n);
+  return d;
+}
+
+/**
+ * The next visit a report asks for, usually at its end: "Kontrola za 3 meseca",
+ * "Kontrolni pregled 15.03.2027. u 10h", "Zakazan pregled 20.01.2027.".
+ * Returns the last such line, with a date or a period; a period is counted from the report date.
+ */
+export function findNextVisit(text: string, reportDate: string | undefined, today: Date): NextVisit | undefined {
+  const lines = text.split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i].trim();
+    const f = fold(line);
+    const kw = f.match(VISIT_RE);
+    if (!kw || kw.index === undefined) continue;
+    // Look from the keyword on, and into the next line when the date is printed below it.
+    const next = lines[i + 1]?.trim() ?? '';
+    const rest = f.slice(kw.index);
+    const both = `${rest} ${fold(next)}`;
+    const dateM = rest.match(new RegExp(DATE_SRC)) ?? both.match(new RegExp(DATE_SRC));
+    const usedNext = !rest.match(new RegExp(DATE_SRC)) && !!dateM;
+    if (dateM && dateM.index !== undefined) {
+      const date = dateFrom(dateM, 1);
+      if (!date) continue;
+      const src = usedNext ? both : rest;
+      const after = src.slice(dateM.index + dateM[0].length, dateM.index + dateM[0].length + 24);
+      const tm = after.match(TIME_AFTER_RE);
+      const time =
+        tm && Number(tm[1]) <= 23 && Number(tm[2] ?? 0) <= 59 ? `${pad(Number(tm[1]))}:${tm[2] ?? '00'}` : undefined;
+      return { date, ...(time ? { time } : {}), approx: false, quote: usedNext ? `${line} ${next}` : line };
+    }
+    const p = rest.match(PERIOD_RE);
+    if (p) {
+      const unit = p[2];
+      const word = p[1] ?? '1';
+      let n = /^\d+$/.test(word) ? Number(word) : (NUMBER_WORDS[word] ?? 1);
+      let u = unit;
+      // "za pola godine" is six months, "za pola meseca" two weeks.
+      if (word === 'pola') [n, u] = unit.startsWith('godin') ? [6, 'mesec'] : [2, 'nedelj'];
+      const base = reportDate ? toDate(reportDate) : new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      return { date: fmt(addPeriod(base, n, u)), approx: true, quote: line };
+    }
+  }
+  return undefined;
+}
+
+// ---------- A referral told by voice ----------
+
+export interface ReferralDraft {
+  specialty?: string;
+  doctor?: string;
+  /** dd.mm.yyyy */
+  issuedOn?: string;
+  /** dd.mm.yyyy */
+  validUntil?: string;
+  institution?: string;
+}
+
+/** "20.12.2026", "20. 12.", "20. decembra 2026", "20 decembar" → dd.mm.yyyy (year: this one). */
+function datesIn(t: string, today: Date): { date: string; index: number; end: number }[] {
+  const out: { date: string; index: number; end: number }[] = [];
+  const re = /\b(\d{1,2})\s?\.\s?(?:(\d{1,2})\s?\.?|([a-z]+))(?:\s?(\d{4}))?/g;
+  for (const m of t.matchAll(re)) {
+    const day = Number(m[1]);
+    let month: number | undefined;
+    if (m[2]) month = Number(m[2]);
+    else if (m[3]) {
+      const key = Object.keys(MONTHS).find((k) => m[3].startsWith(k.slice(0, 3)));
+      month = key ? MONTHS[key] : undefined;
+    }
+    if (!month || month > 12 || day < 1 || day > 31 || m.index === undefined) continue;
+    const year = m[4] ? Number(m[4]) : today.getFullYear();
+    out.push({ date: fmt(new Date(year, month - 1, day)), index: m.index, end: m.index + m[0].length });
+  }
+  return out;
+}
+
+/**
+ * What a person said about a referral: "Uput za kardiologa, izdala dr Petrović 20. decembra,
+ * važi šest meseci, KBC Zvezdara". Everything is a suggestion shown in the form to check.
+ */
+export function parseReferralDictation(text: string, today: Date): ReferralDraft {
+  const t = fold(text).replace(/(\d)\s*\.\s*(?=\d)/g, '$1.');
+  const specialty = findSpecialtyIn(text)?.key;
+  const doctorM = text.match(
+    /\b((?:prim\.?\s*|doc\.?\s*|prof\.?\s*)?(?:dr|doktor(?:ka)?)\.?\s+[A-ZČĆŽŠĐa-zčćžšđ][\p{L}'-]+(?:\s+[A-ZČĆŽŠĐ][\p{L}'-]+)?)/u,
+  );
+  const doctor = doctorM ? doctorM[1].replace(/^doktor(ka)?/i, 'dr').replace(/\s+/g, ' ').trim() : undefined;
+
+  let issuedOn: string | undefined;
+  let validUntil: string | undefined;
+  for (const d of datesIn(t, today)) {
+    const before = t.slice(Math.max(0, d.index - 16), d.index);
+    if (/(vazi do|do|vazenja)\s*$/.test(before.trim()) || /\bdo\s*:?\s*$/.test(before)) validUntil ??= d.date;
+    else issuedOn ??= d.date;
+  }
+  if (!validUntil) {
+    const forM = t.match(
+      /vazi\s+(?:jos\s+)?(\d{1,2}|jedan|dva|tri|cetiri|pet|sest|sedam|osam|devet|deset|dvanaest)\s+(dan|nedelj|mesec|meseci|godin)/,
+    );
+    if (forM) {
+      const n = /^\d+$/.test(forM[1]) ? Number(forM[1]) : (NUMBER_WORDS[forM[1]] ?? 0);
+      const base = issuedOn ? toDate(issuedOn) : new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      if (n) validUntil = fmt(addPeriod(base, n, forM[2]));
+    }
+  }
+  if (!issuedOn && /\bdanas\b/.test(t)) issuedOn = fmt(today);
+
+  const instM = text.match(
+    /\b((?:KBC|KC|KCS|VMA|UKC|DZ|Dom[ua]? zdravlja|Klini[čc]k[iom]+ centr?[ua]?|Bolnic[ia]|Institut[ua]?|Klinik[ieu]|Poliklinik[ieu])(?:\s+(?:za\s+)?[„"]?[A-ZČĆŽŠĐa-zčćžšđ\d][\p{L}\d."“”-]*){0,3})/u,
+  );
+  const institution = instM ? instM[1].replace(/[„"“”]/g, '').replace(/[.,]$/, '').trim() : undefined;
+  return {
+    ...(specialty ? { specialty } : {}),
+    ...(doctor ? { doctor } : {}),
+    ...(issuedOn ? { issuedOn } : {}),
+    ...(validUntil ? { validUntil } : {}),
+    ...(institution ? { institution } : {}),
+  };
+}

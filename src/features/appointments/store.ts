@@ -1,5 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { listDocuments, type StoredDocument } from '../documents/store';
+import { addTextDocument, listDocuments, setDocumentKind, type StoredDocument } from '../documents/store';
 import {
   findAuthorSpecialty,
   parseReferral,
@@ -20,6 +20,30 @@ export interface Referral {
   status: ReferralStatus;
   days?: number;
   doctor?: SuggestedDoctor;
+  /** Who issued it, as the user confirmed it or as printed. */
+  issuedBy?: string;
+  note?: string;
+}
+
+/** A referral's fields as the user confirmed them in the form. */
+export interface ReferralFields {
+  specialty?: string | null;
+  doctor?: string | null;
+  /** dd.mm.yyyy */
+  issuedOn?: string | null;
+  /** dd.mm.yyyy */
+  validUntil?: string | null;
+  institution?: string | null;
+  note?: string | null;
+}
+
+interface FieldsRow {
+  document_id: number;
+  specialty: string | null;
+  doctor: string | null;
+  issued_on: string | null;
+  institution: string | null;
+  note: string | null;
 }
 
 export interface Appointment {
@@ -35,6 +59,10 @@ export interface Appointment {
   note: string | null;
   sourceType: 'document' | 'manual' | 'chat';
   sourceId: number | null;
+  /** Counted from "kontrola za 3 meseca": the real date is not known yet. */
+  approx: boolean;
+  /** The report's words the appointment was read from. */
+  quote: string | null;
 }
 
 export interface AppointmentInput {
@@ -46,6 +74,8 @@ export interface AppointmentInput {
   institution?: string | null;
   address?: string | null;
   note?: string | null;
+  approx?: boolean;
+  quote?: string | null;
 }
 
 interface Row {
@@ -59,6 +89,8 @@ interface Row {
   note: string | null;
   source_type: string;
   source_id: number | null;
+  approx: number;
+  quote: string | null;
 }
 
 /** dd.mm.yyyy → YYYY-MM-DD, so that dates sort as text. */
@@ -81,6 +113,8 @@ export async function listReferrals(db: SQLiteDatabase, today = new Date()): Pro
   const docs = await listDocuments(db);
   const edits = await db.getAllAsync<{ document_id: number; valid_until: string }>('SELECT * FROM referral_edits');
   const edited = new Map(edits.map((e) => [e.document_id, e.valid_until]));
+  const fieldRows = await db.getAllAsync<FieldsRow>('SELECT * FROM referral_fields');
+  const confirmed = new Map(fieldRows.map((f) => [f.document_id, f]));
   const facts = docs.map((d) => ({
     id: d.id,
     date: docDate(d),
@@ -91,7 +125,15 @@ export async function listReferrals(db: SQLiteDatabase, today = new Date()): Pro
   return docs
     .filter((d) => d.parsed.kind === 'referral')
     .map((document) => {
-      const info = parseReferral(document.text);
+      const read = parseReferral(document.text);
+      const f = confirmed.get(document.id);
+      // What the user confirmed in the form wins over what was read.
+      const info: ReferralInfo = {
+        ...read,
+        ...(f?.specialty ? { specialty: f.specialty } : {}),
+        ...(f?.issued_on ? { issuedOn: f.issued_on } : {}),
+        ...(f?.institution ? { institution: f.institution } : {}),
+      };
       const validUntil = edited.get(document.id) ?? info.validUntil;
       const { status, days } = referralStatus(validUntil, today);
       const doctor = suggestDoctor(info.specialty, info.issuedOn, facts);
@@ -103,8 +145,61 @@ export async function listReferrals(db: SQLiteDatabase, today = new Date()): Pro
         status,
         ...(days !== undefined ? { days } : {}),
         ...(doctor ? { doctor } : {}),
+        ...(f?.doctor || document.parsed.doctor ? { issuedBy: f?.doctor ?? document.parsed.doctor } : {}),
+        ...(f?.note ? { note: f.note } : {}),
       };
     });
+}
+
+/** Saves what the user confirmed for a referral document (photographed, typed or told). */
+export async function saveReferralFields(db: SQLiteDatabase, documentId: number, f: ReferralFields): Promise<void> {
+  await setDocumentKind(db, documentId, 'referral');
+  await db.runAsync(
+    `INSERT INTO referral_fields (document_id, specialty, doctor, issued_on, institution, note) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(document_id) DO UPDATE SET specialty = excluded.specialty, doctor = excluded.doctor,
+       issued_on = excluded.issued_on, institution = excluded.institution, note = excluded.note`,
+    documentId,
+    clean(f.specialty),
+    clean(f.doctor),
+    clean(f.issuedOn),
+    clean(f.institution),
+    clean(f.note),
+  );
+  await setReferralValidity(db, documentId, clean(f.validUntil));
+}
+
+/** The text kept for a referral that has no paper: what the user typed or said, as a document. */
+export function referralText(f: ReferralFields, specialtyName: string | null): string {
+  return [
+    'UPUT',
+    specialtyName ? `Uput za: ${specialtyName}` : null,
+    f.doctor ? `Izdao: ${f.doctor}` : null,
+    f.issuedOn ? `Datum izdavanja: ${f.issuedOn}` : null,
+    f.validUntil ? `Važi do: ${f.validUntil}` : null,
+    f.institution ? `Upućuje se: ${f.institution}` : null,
+    f.note ? `Napomena: ${f.note}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+/** A referral typed or told by voice: kept as a text document, so it is listed like a paper one. */
+export async function addReferral(
+  db: SQLiteDatabase,
+  f: ReferralFields,
+  specialtyName: string | null,
+  name: string,
+): Promise<number> {
+  const doc = await addTextDocument(db, name, referralText(f, specialtyName), 'referral');
+  await saveReferralFields(db, doc.id, f);
+  return doc.id;
+}
+
+export async function getReferralFields(db: SQLiteDatabase, documentId: number): Promise<ReferralFields | null> {
+  const r = await db.getFirstAsync<FieldsRow>('SELECT * FROM referral_fields WHERE document_id = ?', documentId);
+  return r
+    ? { specialty: r.specialty, doctor: r.doctor, issuedOn: r.issued_on, institution: r.institution, note: r.note }
+    : null;
 }
 
 export async function setReferralValidity(db: SQLiteDatabase, documentId: number, validUntil: string | null) {
@@ -156,6 +251,8 @@ export async function listAppointments(db: SQLiteDatabase): Promise<Appointment[
     note: r.note,
     sourceType: r.source_type as Appointment['sourceType'],
     sourceId: r.source_id,
+    approx: r.approx === 1,
+    quote: r.quote,
   }));
 }
 
@@ -171,11 +268,12 @@ function clean(v: string | null | undefined): string | null {
 export async function addAppointment(
   db: SQLiteDatabase,
   a: AppointmentInput,
-  source: 'manual' | 'chat' = 'manual',
+  source: 'manual' | 'chat' | 'document' = 'manual',
+  sourceId: number | null = null,
 ): Promise<number> {
   const res = await db.runAsync(
-    `INSERT INTO appointments (date, time, specialty, doctor, institution, address, note, source_type)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO appointments (date, time, specialty, doctor, institution, address, note, source_type, source_id, approx, quote)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     toIso(a.date),
     clean(a.time),
     clean(a.specialty),
@@ -184,13 +282,16 @@ export async function addAppointment(
     clean(a.address),
     clean(a.note),
     source,
+    sourceId,
+    a.approx ? 1 : 0,
+    clean(a.quote),
   );
   return res.lastInsertRowId;
 }
 
 export async function updateAppointment(db: SQLiteDatabase, id: number, a: AppointmentInput): Promise<void> {
   await db.runAsync(
-    `UPDATE appointments SET date = ?, time = ?, specialty = ?, doctor = ?, institution = ?, address = ?, note = ?
+    `UPDATE appointments SET date = ?, time = ?, specialty = ?, doctor = ?, institution = ?, address = ?, note = ?, approx = ?
      WHERE id = ?`,
     toIso(a.date),
     clean(a.time),
@@ -199,8 +300,14 @@ export async function updateAppointment(db: SQLiteDatabase, id: number, a: Appoi
     clean(a.institution),
     clean(a.address),
     clean(a.note),
+    a.approx ? 1 : 0,
     id,
   );
+}
+
+/** The appointment already written down from this document, if any (so it is offered once). */
+export async function appointmentFromDocument(db: SQLiteDatabase, documentId: number): Promise<Appointment | null> {
+  return (await listAppointments(db)).find((a) => a.sourceType === 'document' && a.sourceId === documentId) ?? null;
 }
 
 /** Soft delete: an appointment read from a referral is not added again. */

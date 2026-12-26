@@ -1,8 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { ScreenTitle } from '../components/ui/ScreenTitle';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Badge } from '../components/ui/Badge';
+import { Icon } from '../components/ui/Icon';
 import { Text } from '../components/ui/Text';
 import { Chips } from '../components/Chips';
 import { TrendChart } from '../components/TrendChart';
@@ -10,14 +12,13 @@ import { kindLabel, type DocKind } from '../features/documents/parse';
 import { listDocuments, type StoredDocument } from '../features/documents/store';
 import {
   findTakenDate,
-  formatResultValue,
-  isFlagged,
   isResult,
   measuredLabels,
   resultValues,
   seriesFor,
   type ResultEntry,
 } from '../features/reports/labs';
+import { latestMetrics } from '../features/reports/metrics';
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
 
@@ -37,6 +38,9 @@ export default function ReportsScreen() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [kinds, setKinds] = useState<DocKind[]>([]);
   const [label, setLabel] = useState<string | null>(null);
+  const [order, setOrder] = useState<'name' | 'recent'>('name');
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const trendY = useRef(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -63,15 +67,68 @@ export default function ReportsScreen() {
   const shown = useMemo(() => (rows ?? []).filter((r) => !kinds.length || kinds.includes(r.kind)), [rows, kinds]);
   const labels = useMemo(() => measuredLabels(shown).slice(0, 30), [shown]);
   const series = useMemo(() => (label ? seriesFor(shown, label) : []), [shown, label]);
+  const latest = useMemo(() => latestMetrics(rows ?? [], lang, order), [rows, lang, order]);
+
+  function openTrend(l: string) {
+    setKinds([]);
+    setLabel(l);
+    setTimeout(() => scroll.current?.scrollTo({ y: trendY.current, animated: true }), 300);
+  }
 
   if (!rows) return null;
   const presentKinds = [...new Set(rows.map((r) => r.kind))];
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView ref={scroll} contentContainerStyle={styles.page}>
       <ScreenTitle title={t('section.reports')} />
       <Text style={styles.note}>{t('reports.note')}</Text>
       {rows.length === 0 ? <Text style={styles.empty}>{t('reports.empty')}</Text> : null}
+
+      {latest.length ? (
+        <View style={styles.table}>
+          <View style={styles.tableTop}>
+            <Text style={styles.tableTitle}>{t('reports.latestTitle')}</Text>
+            <Chips
+              options={[
+                { value: 'name' as const, label: t('reports.sortName') },
+                { value: 'recent' as const, label: t('reports.sortRecent') },
+              ]}
+              selected={[order]}
+              onToggle={setOrder}
+            />
+          </View>
+          <View style={[styles.tr, styles.th]}>
+            <Text style={[styles.thText, styles.cName]}>{t('reports.colName')}</Text>
+            <Text style={[styles.thText, styles.cValue]}>{t('reports.colValue')}</Text>
+            <Text style={[styles.thText, styles.cRange]}>{t('reports.colRange')}</Text>
+          </View>
+          {latest.map((m) => (
+            <Pressable
+              key={m.key}
+              accessibilityRole="button"
+              accessibilityHint={t('reports.rowHint')}
+              style={({ pressed }) => [styles.tr, pressed ? styles.trPressed : null]}
+              onPress={() => openTrend(m.name)}
+            >
+              <View style={styles.cName}>
+                <Text style={styles.tdName}>{m.name}</Text>
+                <Text style={styles.tdDate}>{m.date}.</Text>
+              </View>
+              <View style={styles.cValue}>
+                <Text style={styles.tdValue}>
+                  {m.value}
+                  {m.unit ? <Text style={styles.tdUnit}> {m.unit}</Text> : null}
+                </Text>
+                {m.flag ? <Badge label={m.flag} tone="attention" /> : null}
+              </View>
+              <Text style={[styles.tdRange, styles.cRange, m.range ? null : styles.tdNone]}>
+                {m.range ?? t('reports.rangeNoneShort')}
+              </Text>
+            </Pressable>
+          ))}
+          <Text style={styles.meta}>{t('reports.latestNote')}</Text>
+        </View>
+      ) : null}
 
       {presentKinds.length > 1 ? (
         <Chips
@@ -88,45 +145,69 @@ export default function ReportsScreen() {
         />
       ) : null}
 
-      {shown.map((r) => {
-        const flagged = r.values.filter(isFlagged);
-        return (
-          <Pressable
-            key={r.documentId}
-            accessibilityRole="button"
-            style={styles.card}
-            onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(r.documentId) } })}
-          >
-            <Text style={styles.kind}>{kindLabel(r.kind, lang)}</Text>
-            <Text style={styles.date}>
-              {r.date
-                ? `${r.date.date}. (${t(r.date.source === 'taken' ? 'reports.taken' : 'reports.issued')})`
-                : t('reports.noDate')}
-            </Text>
-            <Text style={styles.meta}>
-              {[r.doc.parsed.doctor, r.doc.name, t('reports.values').replace('{n}', String(r.values.length))]
-                .filter(Boolean)
-                .join(' · ')}
-            </Text>
-            {flagged.length ? (
-              <View style={styles.flagBox}>
-                <Text style={styles.flagTitle}>{t('reports.flagged')}:</Text>
-                {flagged.map((v) => (
-                  <Text key={v.label} style={styles.flagText}>
-                    • {formatResultValue(v, t('reports.ref'))}
-                  </Text>
-                ))}
+      {shown.map((r) => (
+        <View key={r.documentId} style={styles.card}>
+          <View style={styles.head}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('reports.openOriginal')}
+              onPress={() =>
+                r.doc.previewPath
+                  ? router.push({ pathname: '/viewer/[id]', params: { id: String(r.documentId) } })
+                  : router.push({ pathname: '/document/[id]', params: { id: String(r.documentId) } })
+              }
+              style={styles.thumb}
+            >
+              {r.doc.previewPath ? (
+                <Image source={{ uri: r.doc.previewPath }} style={styles.thumbImage} resizeMode="cover" />
+              ) : (
+                <Icon name="doc" />
+              )}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={styles.headText}
+              onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(r.documentId) } })}
+            >
+              <Text style={styles.kind}>{kindLabel(r.kind, lang).replace(/^./, (c) => c.toUpperCase())}</Text>
+              <Text style={styles.meta}>
+                {r.date
+                  ? `${r.date.date}. · ${t(r.date.source === 'taken' ? 'reports.taken' : 'reports.issued')}`
+                  : t('reports.noDate')}
+              </Text>
+              {r.doc.parsed.institution || r.doc.parsed.doctor ? (
+                <Text style={styles.meta} numberOfLines={2}>
+                  {[r.doc.parsed.institution, r.doc.parsed.doctor].filter(Boolean).join(' · ')}
+                </Text>
+              ) : null}
+            </Pressable>
+          </View>
+          {r.values.length === 0 ? <Text style={styles.meta}>{t('reports.noValues')}</Text> : null}
+          {r.values.map((v, i) => (
+            <View key={v.label} style={[styles.valueRow, i === 0 ? styles.firstValue : null]}>
+              <View style={styles.valueLine}>
+                <Text style={styles.valueLabel}>{v.label}</Text>
+                <Text style={styles.value}>
+                  {v.value}
+                  {v.unit ? <Text style={styles.unit}> {v.unit}</Text> : null}
+                </Text>
               </View>
-            ) : r.values.length ? (
-              <Text style={styles.meta}>{t('reports.flaggedNone')}</Text>
-            ) : null}
-          </Pressable>
-        );
-      })}
+              <View style={styles.valueLine}>
+                <Text style={styles.range}>
+                  {v.range ? `${t('reports.rangePrinted')}: ${v.range}` : t('reports.rangeNone')}
+                </Text>
+                {v.flag ? <Badge label={`${t('reports.flagLabel')}: ${v.flag}`} tone="attention" /> : null}
+              </View>
+            </View>
+          ))}
+        </View>
+      ))}
 
       {shown.length ? (
         <>
-          <Text style={styles.heading}>{t('reports.trend')}</Text>
+          <Text style={styles.heading} onLayout={(e) => (trendY.current = e.nativeEvent.layout.y)}>
+            {t('reports.trend')}
+          </Text>
           {labels.length ? (
             <>
               <Text style={styles.meta}>{t('reports.trendHint')}</Text>
@@ -147,9 +228,8 @@ export default function ReportsScreen() {
 
 function Trend({ series }: { series: ReturnType<typeof seriesFor> }) {
   const { t } = useI18n();
-  if (!series.length || series.every((s) => s.points.length < 2)) {
-    return <Text style={styles.meta}>{t('reports.trendNone')}</Text>;
-  }
+  if (!series.length) return <Text style={styles.meta}>{t('reports.trendNone')}</Text>;
+  const single = series.every((s) => s.points.length < 2);
   return (
     <View style={styles.trend}>
       {series.length > 1 ? (
@@ -163,25 +243,31 @@ function Trend({ series }: { series: ReturnType<typeof seriesFor> }) {
             {s.label}
             {s.unit ? ` (${s.unit})` : ''}
           </Text>
-          <TrendChart series={s} rangeLabel={t('reports.rangeBand')} />
+          {s.points.length > 1 ? <TrendChart series={s} rangeLabel={t('reports.rangeBand')} /> : null}
           {s.points.map((p) => (
             <Pressable
               key={`${p.documentId}-${p.date}`}
               accessibilityRole="button"
               style={styles.pointRow}
+              accessibilityHint={t('reports.openReport')}
               onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(p.documentId) } })}
             >
               <Text style={styles.pointDate}>{p.date}.</Text>
               <Text style={styles.pointValue}>
                 {p.printed}
                 {s.unit ? ` ${s.unit}` : ''}
-                {p.flag ? `  (${t('reports.flagLabel')}: ${p.flag})` : ''}
               </Text>
+              {p.flag ? (
+                <View style={styles.flagCell}>
+                  <Badge label={p.flag} tone="attention" />
+                </View>
+              ) : null}
+              <Icon name="doc" size={20} color={theme.color.primary} />
             </Pressable>
           ))}
         </View>
       ))}
-      <Text style={styles.meta}>{t('reports.chartNote')}</Text>
+      <Text style={styles.meta}>{single ? t('reports.trendNone') : t('reports.chartNote')}</Text>
     </View>
   );
 }
@@ -191,20 +277,54 @@ const styles = StyleSheet.create({
   note: { fontSize: theme.font.small, color: theme.color.textMuted },
   empty: { fontSize: theme.font.body, color: theme.color.text, marginTop: theme.space.md },
   heading: { fontSize: theme.font.title, fontWeight: '600', color: theme.color.text, marginTop: theme.space.md },
-  card: {
-    minHeight: theme.touch + 16,
-    padding: theme.space.md,
-    borderRadius: theme.radius,
-    backgroundColor: theme.color.surface,
-    gap: 4,
+  card: { padding: theme.space.md, borderRadius: theme.radii.card, backgroundColor: theme.color.surface, gap: 4 },
+  head: { flexDirection: 'row', gap: theme.space.gap, alignItems: 'flex-start', paddingBottom: 8 },
+  thumb: {
+    width: 64,
+    height: 80,
+    borderRadius: theme.radii.thumb,
+    backgroundColor: theme.color.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  kind: { fontSize: theme.font.body, fontWeight: '700', color: theme.color.text },
-  date: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
+  thumbImage: { width: 64, height: 80 },
+  headText: { flex: 1, minHeight: theme.touchMin, gap: 2 },
+  kind: { ...theme.type.strong, color: theme.color.text },
+  valueRow: { borderTopWidth: 1, borderTopColor: theme.color.divider, paddingVertical: 10, gap: 4 },
+  firstValue: {},
+  valueLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.space.sm, flexWrap: 'wrap' },
+  valueLabel: { flex: 1, ...theme.type.strong, color: theme.color.text },
+  value: { fontSize: 20, fontWeight: '800', color: theme.color.text },
+  unit: { fontSize: 15, fontWeight: '600', color: theme.color.textMuted },
+  range: { flex: 1, fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
   meta: { fontSize: theme.font.small, color: theme.color.textMuted },
-  flagBox: { backgroundColor: theme.color.attentionBg, borderRadius: 12, padding: theme.space.sm, gap: 2, marginTop: 4 },
-  flagTitle: { fontSize: theme.font.small, color: theme.color.attentionText, fontWeight: '700' },
-  flagText: { fontSize: theme.font.small, color: theme.color.attentionText },
   trend: { gap: theme.space.sm },
+  table: { backgroundColor: theme.color.surface, borderRadius: theme.radii.card, padding: theme.space.md, gap: 0 },
+  tableTop: { gap: theme.space.sm, paddingBottom: theme.space.sm },
+  tableTitle: { ...theme.type.title, color: theme.color.text },
+  tr: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: theme.touch,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: theme.color.divider,
+  },
+  trPressed: { backgroundColor: theme.color.tabActiveBg },
+  th: { minHeight: 0, borderTopWidth: 0, paddingVertical: 4 },
+  thText: { fontSize: 14, fontWeight: '700', color: theme.color.textMuted },
+  // 360 dp phone: about 296 dp inside the card. Name with its date under it, then value, then range.
+  cName: { flex: 1.25 },
+  cValue: { flex: 1, alignItems: 'flex-start', gap: 2 },
+  cRange: { flex: 0.95 },
+  tdName: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: theme.color.text },
+  tdDate: { fontSize: 14, lineHeight: 18, color: theme.color.textMuted },
+  tdValue: { fontSize: 16, lineHeight: 21, fontWeight: '800', color: theme.color.text },
+  tdUnit: { fontSize: 14, fontWeight: '600', color: theme.color.textMuted },
+  tdRange: { fontSize: 15, lineHeight: 20, color: theme.color.text },
+  tdNone: { color: theme.color.textMuted, fontStyle: 'italic' },
   warn: {
     fontSize: theme.font.small,
     color: theme.color.attentionText,
@@ -222,6 +342,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: theme.color.surface,
   },
-  pointDate: { fontSize: theme.font.body, color: theme.color.textMuted, width: 130 },
-  pointValue: { flex: 1, fontSize: theme.font.body, color: theme.color.text },
+  flagCell: { justifyContent: 'center' },
+  pointDate: { fontSize: 15, color: theme.color.textMuted, width: 104 },
+  pointValue: { flex: 1, fontSize: 16, fontWeight: '700', color: theme.color.text },
 });

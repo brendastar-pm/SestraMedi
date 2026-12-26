@@ -70,3 +70,11 @@ export function firstSentences(text: string, sentences = 2, maxChars = 160): str
 export function estimateSeconds(audioSeconds: number, ratio: number | null): number {
   return Math.round(audioSeconds * (ratio && ratio > 0 ? ratio : 1));
 }
+
+/**
+ * A path whisper.rn can open. The phone's recorder answers "file:/data/…" (one slash), which
+ * whisper.rn does not recognise as a file URI, so it reads nothing and says "Invalid WAV file".
+ */
+export function toFilePath(uri: string): string {
+  return uri.startsWith('file:') ? decodeURIComponent(uri.replace(/^file:\/*/, '/')) : uri;
+}

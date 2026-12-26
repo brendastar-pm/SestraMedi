@@ -45,7 +45,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "SestraMedi koristi mikrofon samo kada sami pokrenete snimanje odgovora lekara. Snimak ostaje na telefonu."
+          "microphonePermission": "Amiva koristi mikrofon samo dok sami snimate: poruku u razgovoru, uput ili odgovor lekara. Govor se pretvara u tekst na telefonu i snimak ostaje na telefonu."
         }
       ],
       [

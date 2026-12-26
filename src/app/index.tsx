@@ -1,16 +1,26 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KindPicker } from '../components/KindPicker';
+import { useDictation } from '../components/useDictation';
 import { Icon } from '../components/ui/Icon';
 import { Text, TextInput } from '../components/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AttachSheet } from '../components/AttachSheet';
 import { documentSummary } from '../features/documents/parse';
-import { isReadable, type StoredDocument } from '../features/documents/store';
+import type { DocKind } from '../features/documents/parse';
+import { isReadable, setDocumentKind, type StoredDocument } from '../features/documents/store';
 import { progressLabel, useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
 import { useSQLiteContext } from 'expo-sqlite';
-import { parseAppointmentMessage, specialtyByKey, type AppointmentDraft } from '../features/appointments/parse';
+import {
+  findAuthorSpecialty,
+  findNextVisit,
+  parseAppointmentMessage,
+  specialtyByKey,
+  type AppointmentDraft,
+} from '../features/appointments/parse';
 import { addAppointment } from '../features/appointments/store';
+import { linkPages, PAGE_ROUTE } from '../features/nurse/links';
 import { respond } from '../features/nurse/respond';
 import { classify } from '../features/nurse/safety';
 import { useI18n } from '../i18n/I18nProvider';
@@ -22,9 +32,23 @@ interface Message {
   body: string;
   /** A document the user attached: tapping the bubble opens it. */
   doc?: { id: number; preview: string | null };
-  /** An appointment read from the user's message, saved only after "Upiši". */
-  appointment?: { draft: AppointmentDraft; state: 'ask' | 'saved' | 'declined' };
+  /** An appointment read from the user's message or a report, saved only after "Upiši". */
+  appointment?: {
+    draft: AppointmentDraft;
+    state: 'ask' | 'saved' | 'declined';
+    /** The appointment written down, to open it. */
+    savedId?: number;
+    /** Read from this document: its words, and whether the date is only counted ("za 3 meseca"). */
+    sourceId?: number;
+    quote?: string;
+    approx?: boolean;
+  };
+  /** After an upload: what the document is, which the user can change ("Uput"). */
+  kindOf?: { docId: number; kind: DocKind };
+  /** Places in the app this message is about: where the label appears in the text, it becomes a link. */
+  links?: { label: string; href: Href }[];
 }
+
 
 /** Main screen: a chat with the nurse. Reminders will arrive here as cards (phase 2). */
 export default function ChatScreen() {
@@ -37,6 +61,7 @@ export default function ChatScreen() {
   const { upload, busy, progress } = useDocumentUpload();
   // TODO(phase 1): load and save messages in the encrypted database.
   const [messages, setMessages] = useState<Message[]>([{ id: 'greeting', author: 'nurse', body: t('nurseGreeting') }]);
+  const dictation = useDictation((text) => setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text)));
 
   async function send() {
     const text = draft.trim();
@@ -58,16 +83,68 @@ export default function ChatScreen() {
     setMessages((m) => [...m, { id: `n${now}`, author: 'nurse', body: reply }]);
   }
 
-  function setApptState(id: string, state: 'saved' | 'declined') {
+  function setApptState(id: string, state: 'saved' | 'declined', savedId?: number) {
     setMessages((m) =>
-      m.map((x) => (x.id === id && x.appointment ? { ...x, appointment: { ...x.appointment, state } } : x)),
+      m.map((x) => (x.id === id && x.appointment ? { ...x, appointment: { ...x.appointment, state, savedId } } : x)),
     );
   }
 
-  function describe(a: AppointmentDraft): string {
+  /**
+   * The message text with links inside the sentence: the places it is about (a document's name)
+   * and, in Mila's words, the pages it names ("lekovima", "terminima", "nalazima").
+   */
+  function renderBody(item: Message) {
+    type Piece = { text: string; href?: Href };
+    let pieces: Piece[] = [{ text: item.body }];
+    for (const l of item.links ?? []) {
+      pieces = pieces.flatMap((p) => {
+        const at = p.href ? -1 : p.text.indexOf(l.label);
+        if (at < 0) return [p];
+        return [
+          { text: p.text.slice(0, at) },
+          { text: l.label, href: l.href },
+          { text: p.text.slice(at + l.label.length) },
+        ].filter((x) => x.text);
+      });
+    }
+    if (item.author === 'nurse') {
+      pieces = pieces.flatMap((p) =>
+        p.href
+          ? [p]
+          : linkPages(p.text).map((s) => (s.page ? { text: s.text, href: PAGE_ROUTE[s.page] as Href } : { text: s.text })),
+      );
+    }
+    const linked = pieces.some((p) => p.href);
+    return (
+      <Text style={[styles.bubbleText, linked ? styles.linkedText : null]}>
+        {pieces.map((p, i) =>
+          p.href ? (
+            <Text
+              key={i}
+              accessibilityRole="link"
+              suppressHighlighting={false}
+              style={[styles.linkText, styles.underline]}
+              onPress={() => router.push(p.href as Href)}
+            >
+              {p.text}
+            </Text>
+          ) : (
+            p.text
+          ),
+        )}
+      </Text>
+    );
+  }
+
+  function setKind(id: string, docId: number, kind: DocKind) {
+    setDocumentKind(db, docId, kind);
+    setMessages((m) => m.map((x) => (x.id === id ? { ...x, kindOf: { docId, kind } } : x)));
+  }
+
+  function describe(a: AppointmentDraft, approx?: boolean): string {
     const s = specialtyByKey(a.specialty);
     return [
-      `${a.date}.${a.time ? ` ${t('appt.at')} ${a.time}` : ''}`,
+      `${a.date}.${a.time ? ` ${t('appt.at')} ${a.time}` : ''}${approx ? ` (${t('visit.approx').toLowerCase()})` : ''}`,
       [a.doctor, s ? (lang === 'sr' ? s.sr : s.en) : null].filter(Boolean).join(', '),
       a.institution ?? '',
     ]
@@ -91,8 +168,37 @@ export default function ChatScreen() {
     setMessages((m) => [
       ...m,
       { id: `d${now}`, author: 'user', body: doc.name, doc: { id: doc.id, preview: doc.previewPath } },
-      { id: `s${now}`, author: 'nurse', body: summary },
+      {
+        id: `s${now}`,
+        author: 'nurse',
+        body: summary,
+        kindOf: { docId: doc.id, kind: doc.parsed.kind },
+        links: [
+          { label: doc.name, href: { pathname: '/document/[id]', params: { id: String(doc.id) } } },
+        ],
+      },
     ]);
+    // A report often ends with the next visit ("Kontrola za 3 meseca"): offer it, never save it unasked.
+    const visit = doc.parsed.kind !== 'referral' ? findNextVisit(doc.text, doc.parsed.date, new Date()) : undefined;
+    if (visit) {
+      const specialty = findAuthorSpecialty(doc.text)?.key;
+      const draft: AppointmentDraft = {
+        date: visit.date,
+        ...(visit.time ? { time: visit.time } : {}),
+        ...(specialty ? { specialty } : {}),
+        ...(doc.parsed.doctor ? { doctor: doc.parsed.doctor } : {}),
+        ...(doc.parsed.institution ? { institution: doc.parsed.institution } : {}),
+      };
+      setMessages((m) => [
+        ...m,
+        {
+          id: `v${now}`,
+          author: 'nurse',
+          body: t('visit.chatAsk'),
+          appointment: { draft, state: 'ask', sourceId: doc.id, quote: visit.quote, approx: visit.approx },
+        },
+      ]);
+    }
   }
 
   return (
@@ -120,19 +226,26 @@ export default function ChatScreen() {
             );
           }
           if (item.appointment) {
-            const { draft: a, state } = item.appointment;
+            const { draft: a, state, sourceId, quote, approx } = item.appointment;
             return (
               <View style={[bubbleStyle, styles.card]}>
-                <Text style={styles.bubbleText}>{item.body}</Text>
-                <Text style={[styles.bubbleText, styles.bold]}>{describe(a)}</Text>
+                {renderBody(item)}
+                {quote ? <Text style={[styles.bubbleText, styles.quote]}>„{quote}“</Text> : null}
+                <Text style={[styles.bubbleText, styles.bold]}>{describe(a, approx)}</Text>
+                {approx ? <Text style={styles.meta}>{t('visit.approxHint')}</Text> : null}
                 {state === 'ask' ? (
                   <View style={styles.cardRow}>
                     <Pressable
                       accessibilityRole="button"
                       style={[styles.cardButton, styles.primary]}
                       onPress={async () => {
-                        await addAppointment(db, a, 'chat');
-                        setApptState(item.id, 'saved');
+                        const saved = await addAppointment(
+                          db,
+                          { ...a, approx: !!approx, quote: quote ?? null },
+                          sourceId ? 'document' : 'chat',
+                          sourceId ?? null,
+                        );
+                        setApptState(item.id, 'saved', saved);
                       }}
                     >
                       <Text style={[styles.cardButtonText, { color: theme.color.onPrimary }]}>{t('appt.chatYes')}</Text>
@@ -144,7 +257,13 @@ export default function ChatScreen() {
                         setApptState(item.id, 'declined');
                         router.push({
                           pathname: '/appointments/edit',
-                          params: { source: 'chat', ...a } as Record<string, string>,
+                          params: {
+                            source: sourceId ? 'document' : 'chat',
+                            ...a,
+                            ...(sourceId ? { sourceId: String(sourceId) } : {}),
+                            ...(quote ? { quote } : {}),
+                            ...(approx ? { approx: '1' } : {}),
+                          } as Record<string, string>,
                         });
                       }}
                     >
@@ -162,7 +281,14 @@ export default function ChatScreen() {
                   <Pressable
                     accessibilityRole="link"
                     style={styles.cardLink}
-                    onPress={() => router.push('/appointments')}
+                    onPress={() =>
+                      item.appointment?.savedId
+                        ? router.push({
+                            pathname: '/appointments/[id]',
+                            params: { id: String(item.appointment.savedId) },
+                          })
+                        : router.push('/appointments')
+                    }
                   >
                     <View style={styles.row}>
                       <Icon name="check" color={theme.color.success} />
@@ -174,11 +300,29 @@ export default function ChatScreen() {
               </View>
             );
           }
-          return (
-            <View style={bubbleStyle}>
-              <Text style={styles.bubbleText}>{item.body}</Text>
-            </View>
-          );
+          if (item.kindOf) {
+            const { docId, kind } = item.kindOf;
+            return (
+              <View style={[bubbleStyle, styles.card]}>
+                {renderBody(item)}
+                <Text style={styles.meta}>{t('chat.kindAsk')}</Text>
+                <KindPicker kind={kind} onPick={(k) => setKind(item.id, docId, k)} />
+                {kind === 'referral' ? (
+                  <Pressable
+                    accessibilityRole="link"
+                    style={styles.cardLink}
+                    onPress={() => router.push({ pathname: '/referral/edit', params: { docId: String(docId) } })}
+                  >
+                    <View style={styles.row}>
+                      <Text style={[styles.bubbleText, styles.linkText]}>{t('doc.referralCheck')}</Text>
+                      <Icon name="chevron" size={20} color={theme.color.primary} />
+                    </View>
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          }
+          return <View style={bubbleStyle}>{renderBody(item)}</View>;
         }}
         ListFooterComponent={
           busy ? (
@@ -190,6 +334,22 @@ export default function ChatScreen() {
         }
       />
       <AttachSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} onPick={attach} />
+      {dictation.state !== 'idle' ? (
+        <View style={styles.dictation} accessibilityLiveRegion="polite">
+          {dictation.state === 'recording' ? (
+            <Icon name="record" size={20} color={theme.color.danger} />
+          ) : (
+            <ActivityIndicator color={theme.color.primary} />
+          )}
+          <Text style={styles.dictationText}>
+            {dictation.state === 'recording'
+              ? `${mmss(dictation.elapsed)} · ${t('mic.recording')}`
+              : dictation.state === 'download'
+                ? `${t('mic.downloading')} ${Math.round(dictation.progress * 100)}%`
+                : t('mic.working')}
+          </Text>
+        </View>
+      ) : null}
       <View style={[styles.composer, { paddingBottom: insets.bottom + theme.space.sm }]}>
         <Pressable
           accessibilityRole="button"
@@ -209,22 +369,52 @@ export default function ChatScreen() {
           onSubmitEditing={send}
           returnKeyType="send"
         />
-        {/* TODO(phase 1): voice messages. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={draft ? t('send') : t('voice')}
-          onPress={draft ? send : undefined}
-          style={styles.mic}
-        >
-          <Icon name={draft ? 'send' : 'mic'} size={26} color={theme.color.onPrimary} />
-        </Pressable>
+        {/* Speak instead of typing: the words come into the field (made on the phone), to check and send. */}
+        {draft && dictation.state === 'idle' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('send')} onPress={send} style={styles.mic}>
+            <Icon name="send" size={26} color={theme.color.onPrimary} />
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={dictation.state === 'recording' ? t('mic.stop') : t('voice')}
+            accessibilityState={{ busy: dictation.state === 'download' || dictation.state === 'transcribe' }}
+            disabled={dictation.state === 'download' || dictation.state === 'transcribe'}
+            onPress={dictation.toggle}
+            style={[styles.mic, dictation.state === 'recording' && styles.micOn]}
+          >
+            <Icon name={dictation.state === 'recording' ? 'stop' : 'mic'} size={26} color={theme.color.onPrimary} />
+          </Pressable>
+        )}
       </View>
     </KeyboardAvoidingView>
   );
 }
 
+function mmss(seconds: number): string {
+  const s = Math.floor(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  quote: { fontStyle: 'italic' },
+  underline: { textDecorationLine: 'underline' },
+  // Links inside a sentence cannot be 48 dp tall: taller lines give each one more room to tap.
+  linkedText: { lineHeight: 32 },
+  meta: { fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
+  dictation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.space.sm,
+    paddingHorizontal: theme.space.md,
+    paddingVertical: 10,
+    backgroundColor: theme.color.surface,
+    borderTopWidth: 1,
+    borderTopColor: theme.color.border,
+  },
+  dictationText: { flex: 1, fontSize: 16, fontWeight: '700', color: theme.color.text },
+  micOn: { backgroundColor: theme.color.danger },
   list: { padding: theme.space.md, gap: theme.space.gap },
   bubble: { maxWidth: '82%', paddingVertical: 12, paddingHorizontal: 16 },
   nurse: {

@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { getLocales } from 'expo-localization';
 import { useSQLiteContext } from 'expo-sqlite';
 import { getSetting, setSetting } from '../data/db';
 import { strings, type Lang, type StringKey } from './strings';
@@ -12,13 +11,10 @@ interface I18n {
 
 const I18nContext = createContext<I18n | null>(null);
 
-function deviceLang(): Lang {
-  return getLocales()[0]?.languageCode === 'en' ? 'en' : 'sr';
-}
-
 export function I18nProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
-  const [lang, setLangState] = useState<Lang>(deviceLang);
+  // Serbian from the first start, whatever the phone's language; English can be chosen in Podešavanja.
+  const [lang, setLangState] = useState<Lang>('sr');
 
   useEffect(() => {
     getSetting(db, 'lang').then((saved) => {

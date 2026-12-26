@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../components/ui/Text';
 import { Chips } from '../../components/Chips';
-import { normalizeDate, normalizeTime, SPECIALTIES } from '../../features/appointments/parse';
+import { DateField } from '../../components/ui/DateField';
+import { TimeField } from '../../components/ui/TimeField';
+import { checkTime, timeToField } from '../../features/forms/datetime';
+import { normalizeDate, SPECIALTIES } from '../../features/appointments/parse';
 import { addAppointment, fromIso, getAppointment, updateAppointment } from '../../features/appointments/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import { theme } from '../../theme';
@@ -17,9 +20,10 @@ interface Form {
   institution: string;
   address: string;
   note: string;
+  approx: boolean;
 }
 
-const EMPTY: Form = { date: '', time: '', specialty: null, doctor: '', institution: '', address: '', note: '' };
+const EMPTY: Form = { date: '', time: '', specialty: null, doctor: '', institution: '', address: '', note: '', approx: false };
 
 /**
  * Add or change an appointment. Opened from the page (empty), from an appointment (id), or from
@@ -36,17 +40,22 @@ export default function AppointmentEdit() {
     specialty?: string;
     doctor?: string;
     institution?: string;
+    /** Read from a report: the document, its words, and whether the date is only counted. */
+    sourceId?: string;
+    quote?: string;
+    approx?: string;
   }>();
   const id = params.id ? Number(params.id) : null;
   const [form, setForm] = useState<Form>({
     ...EMPTY,
     date: params.date ?? '',
-    time: params.time ?? '',
+    time: timeToField(params.time),
+    approx: params.approx === '1',
     specialty: params.specialty ?? null,
     doctor: params.doctor ?? '',
     institution: params.institution ?? '',
   });
-  const [errors, setErrors] = useState<{ date?: boolean; time?: boolean }>({});
+  const [errors, setErrors] = useState<{ date?: boolean; time?: string }>({});
 
   useEffect(() => {
     if (!id) return;
@@ -54,27 +63,35 @@ export default function AppointmentEdit() {
       if (!a) return;
       setForm({
         date: fromIso(a.date),
-        time: a.time ?? '',
+        time: timeToField(a.time),
         specialty: a.specialty,
         doctor: a.doctor ?? '',
         institution: a.institution ?? '',
         address: a.address ?? '',
         note: a.note ?? '',
+        approx: a.approx,
       });
     });
   }, [db, id]);
 
   async function save() {
     const date = normalizeDate(form.date);
-    const time = normalizeTime(form.time);
-    if (!date || time === undefined) {
-      setErrors({ date: !date, time: time === undefined });
+    const time = checkTime(form.time);
+    if (!date || !time.ok) {
+      setErrors({ date: !date, ...(time.ok ? {} : { time: t(`time.err.${time.error}`) }) });
       return;
     }
-    const input = { ...form, date, time };
+    const input = { ...form, date, time: time.value, quote: params.quote ?? null };
+    const sourceId = params.sourceId ? Number(params.sourceId) : null;
     if (id) await updateAppointment(db, id, input);
-    else await addAppointment(db, input, params.source === 'chat' ? 'chat' : 'manual');
-    if (params.source === 'chat') router.replace('/appointments');
+    else
+      await addAppointment(
+        db,
+        input,
+        sourceId ? 'document' : params.source === 'chat' ? 'chat' : 'manual',
+        sourceId,
+      );
+    if (params.source === 'chat' || params.source === 'document') router.replace('/appointments');
     else router.back();
   }
 
@@ -94,10 +111,34 @@ export default function AppointmentEdit() {
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: id ? t('appt.editTitle') : t('appt.add') }} />
-      {field('date', t('appt.date'), { placeholder: 'dd.mm.gggg', keyboardType: 'numbers-and-punctuation' })}
-      {errors.date ? <Text style={styles.error}>{t('appt.badDate')}</Text> : null}
-      {field('time', t('appt.time'), { placeholder: '10:30', keyboardType: 'numbers-and-punctuation' })}
-      {errors.time ? <Text style={styles.error}>{t('appt.badTime')}</Text> : null}
+      {params.quote ? (
+        <View style={styles.quote}>
+          <Text style={styles.label}>{t('visit.fromReport')}</Text>
+          <Text style={styles.quoteText}>„{params.quote}“</Text>
+        </View>
+      ) : null}
+      <DateField
+        label={t('appt.date')}
+        value={form.date}
+        onChange={(date) => setForm({ ...form, date, approx: false })}
+        error={errors.date ? t('appt.badDate') : undefined}
+      />
+      {form.approx ? (
+        <Chips
+          wrap
+          options={[{ value: 'approx', label: t('appt.approxToggle') }]}
+          selected={['approx']}
+          onToggle={() => setForm({ ...form, approx: false })}
+        />
+      ) : null}
+      {form.approx ? <Text style={styles.hint}>{t('visit.approxHint')}</Text> : null}
+      <TimeField
+        label={t('appt.time')}
+        value={form.time}
+        onChange={(time) => setForm({ ...form, time })}
+        hint={t('time.hint')}
+        error={errors.time}
+      />
       {field('doctor', t('appt.doctor'), { placeholder: 'dr …' })}
       {field('institution', t('appt.institution'), { placeholder: 'KBC …, Dom zdravlja …' })}
       {field('address', t('appt.address'))}
@@ -127,6 +168,9 @@ const styles = StyleSheet.create({
   field: { gap: theme.space.xs },
   label: { fontSize: theme.font.small, color: theme.color.textMuted, marginTop: theme.space.xs },
   error: { fontSize: theme.font.small, color: theme.color.danger },
+  hint: { fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
+  quote: { padding: theme.space.md, borderRadius: theme.radii.card, backgroundColor: theme.color.surface, gap: 4 },
+  quoteText: { ...theme.type.body, fontStyle: 'italic', color: theme.color.text },
   input: {
     minHeight: theme.touch,
     borderWidth: 1,

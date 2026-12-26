@@ -4,7 +4,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import PdfThumbnail from 'react-native-pdf-thumbnail';
 import { deleteRecordingsWhere } from '../questions/recordings';
-import { parseDocument, type ParsedDocument } from './parse';
+import { parseDocument, type DocKind, type ParsedDocument } from './parse';
 
 /**
  * Documents live only in the app's private storage (not backed up, not visible to other apps)
@@ -42,6 +42,7 @@ interface DocumentRow {
   mime_type: string | null;
   preview_path: string | null;
   meta_json: string | null;
+  kind_override: string | null;
   created_at: string;
 }
 
@@ -147,7 +148,9 @@ export async function addDocument(db: SQLiteDatabase, picked: PickedFile): Promi
 function fromRow(r: DocumentRow): StoredDocument {
   const text = r.extracted_text ?? '';
   // Read again from the text, so documents added earlier also get what newer readers find.
-  const fresh = parseDocument(text);
+  const read = parseDocument(text);
+  // The kind the user chose ("Uput") wins over the one read from the text.
+  const fresh = r.kind_override ? { ...read, kind: r.kind_override as DocKind } : read;
   return {
     id: r.id,
     filePath: r.file_path,
@@ -160,7 +163,7 @@ function fromRow(r: DocumentRow): StoredDocument {
       ? fresh
       : {
           ...fresh,
-          kind: r.kind as ParsedDocument['kind'],
+          kind: (r.kind_override ?? r.kind) as ParsedDocument['kind'],
           ...(r.issued_on ? { date: r.issued_on } : {}),
           ...(r.doctor ? { doctor: r.doctor } : {}),
           ...(r.institution ? { institution: r.institution } : {}),
@@ -176,6 +179,25 @@ export async function listDocuments(db: SQLiteDatabase): Promise<StoredDocument[
 export async function getDocument(db: SQLiteDatabase, id: number): Promise<StoredDocument | null> {
   const row = await db.getFirstAsync<DocumentRow>('SELECT * FROM documents WHERE id = ?', id);
   return row ? fromRow(row) : null;
+}
+
+/** The user's choice of what a document is: "Uput", "Nalaz", … (null: as read from the text). */
+export async function setDocumentKind(db: SQLiteDatabase, id: number, kind: DocKind | null): Promise<void> {
+  await db.runAsync('UPDATE documents SET kind_override = ? WHERE id = ?', kind, id);
+}
+
+/** A document that is only text (a referral typed or told by voice), kept like any other. */
+export async function addTextDocument(db: SQLiteDatabase, name: string, text: string, kind: DocKind): Promise<StoredDocument> {
+  const tmp = new File(Paths.cache, `${Crypto.randomUUID()}.txt`);
+  tmp.create();
+  tmp.write(text);
+  try {
+    const doc = await addDocument(db, { uri: tmp.uri, name, mimeType: 'text/plain' });
+    await setDocumentKind(db, doc.id, kind);
+    return (await getDocument(db, doc.id)) ?? doc;
+  } finally {
+    if (tmp.exists) tmp.delete();
+  }
 }
 
 /** Pictures to show in the viewer: the PDF's page images, or the picture itself. */
@@ -210,6 +232,7 @@ export async function deleteDocument(db: SQLiteDatabase, doc: StoredDocument): P
   await db.runAsync("DELETE FROM questions WHERE source_type = 'document' AND source_id = ?", doc.id);
   await db.runAsync("DELETE FROM appointments WHERE source_type = 'document' AND source_id = ?", doc.id);
   await db.runAsync('DELETE FROM referral_edits WHERE document_id = ?', doc.id);
+  await db.runAsync('DELETE FROM referral_fields WHERE document_id = ?', doc.id);
   await db.runAsync('DELETE FROM documents WHERE id = ?', doc.id);
 }
 
