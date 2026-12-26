@@ -163,6 +163,7 @@ function AppStack() {
       <Stack.Screen name="therapy/[id]" options={inner(t('section.medications'))} />
       <Stack.Screen name="appointments/[id]" options={inner(t('visit.title'))} />
       <Stack.Screen name="appointments/edit" options={inner(t('appt.add'))} />
+      <Stack.Screen name="referral/edit" options={inner(t('referral.formTitle'))} />
     </Stack>
   );
 }

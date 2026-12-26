@@ -130,6 +130,19 @@ const MIGRATIONS: string[] = [
   // 9: text made on the phone from the recorded answer (editable), and when.
   `ALTER TABLE questions ADD COLUMN transcript TEXT;
    ALTER TABLE questions ADD COLUMN transcript_at TEXT;`,
+  // 10: the kind the user chose for a document ("Uput"), a referral's fields as the user confirmed
+  // them, and appointments read from a report ("kontrola za 3 meseca" is only approximate).
+  `ALTER TABLE documents ADD COLUMN kind_override TEXT;
+   CREATE TABLE IF NOT EXISTS referral_fields (
+     document_id INTEGER PRIMARY KEY,
+     specialty TEXT,
+     doctor TEXT,
+     issued_on TEXT,
+     institution TEXT,
+     note TEXT
+   );
+   ALTER TABLE appointments ADD COLUMN approx INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE appointments ADD COLUMN quote TEXT;`,
 ];
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
@@ -166,7 +179,7 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
 /** GDPR art. 17: erase everything this app stores on the device. */
 export async function deleteAllData(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(
-    'DELETE FROM messages; DELETE FROM consents; DELETE FROM questions; DELETE FROM appointments; DELETE FROM referral_edits; DELETE FROM therapy_items; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
+    'DELETE FROM messages; DELETE FROM consents; DELETE FROM questions; DELETE FROM appointments; DELETE FROM referral_edits; DELETE FROM referral_fields; DELETE FROM therapy_items; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
   );
   deleteAllDocumentFiles();
   deleteAllRecordings();

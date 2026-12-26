@@ -5,7 +5,7 @@ import { initWhisper, type WhisperContext } from 'whisper.rn/index';
 import { getSetting, setSetting } from '../../data/db';
 import { recordingUri } from './recordings';
 import { saveTranscript } from './store';
-import { cleanTranscript, toLatin } from './transcript';
+import { cleanTranscript, toFilePath, toLatin } from './transcript';
 
 /**
  * Turns a recorded answer into text on the phone (whisper.cpp). The recording never leaves the
@@ -136,7 +136,7 @@ export function startTranscription(
     try {
       if (!context) context = initWhisper({ filePath: modelFile().uri });
       const ctx = await context;
-      const { promise } = ctx.transcribe(recordingUri(audioPath), {
+      const { promise } = ctx.transcribe(toFilePath(recordingUri(audioPath)), {
         language: 'sr',
         maxThreads: 4,
         // Nudges Whisper towards Latin script and medical vocabulary.
@@ -157,4 +157,30 @@ export function startTranscription(
       set({ phase: 'transcribe', progress: 0, error: 'transcribe' });
     }
   });
+}
+
+/**
+ * Text from any WAV recording (the chat's microphone, a referral told by voice), on the phone.
+ * The model must be there already (see downloadModel); runs after any other transcription.
+ */
+export function transcribeFile(uri: string, onProgress?: (fraction: number) => void): Promise<string> {
+  const run = queue.then(async () => {
+    if (!context) context = initWhisper({ filePath: modelFile().uri });
+    const ctx = await context;
+    const { promise } = ctx.transcribe(toFilePath(uri), {
+      language: 'sr',
+      maxThreads: 4,
+      prompt: 'Terapija, lek, doza, nalazi, kontrola, pritisak, laboratorija, uput, kardiolog, termin.',
+      onProgress: (p: number) => onProgress?.(p / 100),
+    });
+    const result = await promise;
+    return cleanTranscript(toLatin(result.result));
+  });
+  queue = run.then(
+    () => undefined,
+    () => {
+      context = null;
+    },
+  );
+  return run;
 }

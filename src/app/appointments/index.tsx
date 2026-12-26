@@ -4,14 +4,19 @@ import { Label } from '../../components/ui/Label';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Text, TextInput } from '../../components/ui/Text';
-import { mapsUrl, normalizeDate, specialtyByKey, specialtyForSr } from '../../features/appointments/parse';
+import { Text } from '../../components/ui/Text';
+import { AttachSheet } from '../../components/AttachSheet';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { Icon, type IconName } from '../../components/ui/Icon';
+import { setDocumentKind, listDocuments } from '../../features/documents/store';
+import { progressLabel, useDocumentUpload, type UploadSource } from '../../features/documents/useDocumentUpload';
+import { mapsUrl, specialtyByKey, specialtyForSr } from '../../features/appointments/parse';
 import {
   deleteAppointment,
   fromIso,
   listAppointments,
   listReferrals,
-  setReferralValidity,
   syncReferralAppointments,
   type Appointment,
   type Referral,
@@ -35,16 +40,20 @@ export default function AppointmentsScreen() {
   const [referrals, setReferrals] = useState<Referral[] | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [editing, setEditing] = useState<{ id: number; text: string; error?: boolean } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [docKinds, setDocKinds] = useState<Map<number, string>>(new Map());
+  const { upload, busy, progress } = useDocumentUpload();
 
   const reload = useCallback(() => {
     syncReferralAppointments(db)
       .then(() => syncProposedQuestions(db))
-      .then(() => Promise.all([listReferrals(db), listAppointments(db), listQuestions(db)]))
-      .then(([r, a, q]) => {
+      .then(() => Promise.all([listReferrals(db), listAppointments(db), listQuestions(db), listDocuments(db)]))
+      .then(([r, a, q, d]) => {
         setReferrals(r);
         setAppointments(a);
         setQuestions(q);
+        setDocKinds(new Map(d.map((x) => [x.id, x.parsed.kind])));
       })
       .catch((e) => console.warn('Loading appointments failed', e));
   }, [db]);
@@ -83,8 +92,14 @@ export default function AppointmentsScreen() {
         <Text style={styles.body}>{who || t('appt.doctorUnknown')}</Text>
         {where ? <Text style={styles.body}>{where}</Text> : null}
         {!a.address && !isPast ? <Text style={styles.meta}>{t('appt.noAddress')}</Text> : null}
+        {a.approx ? <Badge label={t('visit.approx')} tone="attention" icon="clock" /> : null}
+        {a.quote ? <Text style={styles.quote}>„{a.quote}“</Text> : null}
         {a.note ? <Text style={styles.meta}>{a.note}</Text> : null}
-        <Text style={styles.meta}>{t(`appt.source.${a.sourceType}`)}</Text>
+        <Text style={styles.meta}>
+          {a.sourceType === 'document' && a.sourceId && docKinds.get(a.sourceId) !== 'referral'
+            ? t('appt.source.report')
+            : t(`appt.source.${a.sourceType}`)}
+        </Text>
         {!isPast ? (
           <Pressable
             accessibilityRole="button"
@@ -119,7 +134,9 @@ export default function AppointmentsScreen() {
               style={styles.small}
               onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(a.sourceId) } })}
             >
-              <Label icon="doc" style={styles.smallText}>{t('appt.referral')}</Label>
+              <Label icon="doc" style={styles.smallText}>
+                {docKinds.get(a.sourceId) === 'referral' ? t('appt.referral') : t('appt.sourceDoc')}
+              </Label>
             </Pressable>
           ) : null}
           <Pressable
@@ -153,24 +170,49 @@ export default function AppointmentsScreen() {
     return t('referral.unknown');
   }
 
-  async function saveValidity(r: Referral) {
-    if (!editing) return;
-    const v = editing.text.trim() ? normalizeDate(editing.text) : null;
-    if (v === undefined) {
-      setEditing({ ...editing, error: true });
-      return;
-    }
-    await setReferralValidity(db, r.document.id, v);
-    setEditing(null);
-    reload();
+  /** A photographed or chosen referral: stored like any document, marked "Uput", then checked in the form. */
+  async function addFromPaper(source: UploadSource) {
+    const docs = await upload(source, () => {});
+    for (const d of docs) await setDocumentKind(db, d.id, 'referral');
+    if (docs.length === 1) router.push({ pathname: '/referral/edit', params: { docId: String(docs[0].id) } });
+    else reload();
   }
+
+  const ADD: { icon: IconName; label: 'referral.byHand' | 'referral.byVoice' | 'referral.byPhoto'; go: () => void }[] = [
+    { icon: 'edit', label: 'referral.byHand', go: () => router.push('/referral/edit') },
+    { icon: 'mic', label: 'referral.byVoice', go: () => router.push({ pathname: '/referral/edit', params: { voice: '1' } }) },
+    { icon: 'camera', label: 'referral.byPhoto', go: () => setSheetOpen(true) },
+  ];
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <ScreenTitle title={t('section.appointments')} />
-      <Pressable accessibilityRole="button" style={styles.button} onPress={() => router.push('/appointments/edit')}>
-        <Text style={styles.buttonText}>+ {t('appt.add')}</Text>
-      </Pressable>
+      <Button label={t('appt.add')} icon="plus" onPress={() => router.push('/appointments/edit')} />
+      <Button label={t('referral.add')} icon="plus" variant="secondary" onPress={() => setAdding((v) => !v)} />
+      {adding ? (
+        <View style={styles.card}>
+          <Text style={styles.when}>{t('referral.addTitle')}</Text>
+          {ADD.map((o) => (
+            <Pressable
+              key={o.label}
+              accessibilityRole="button"
+              style={styles.option}
+              onPress={() => {
+                setAdding(false);
+                o.go();
+              }}
+            >
+              <View style={styles.optionIcon}>
+                <Icon name={o.icon} color={theme.color.primary} />
+              </View>
+              <Text style={styles.optionText}>{t(o.label)}</Text>
+              <Icon name="chevron" size={20} color={theme.color.textMuted} />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {busy ? <Text style={styles.meta}>{progressLabel(progress, t)}</Text> : null}
+      <AttachSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} onPick={addFromPaper} />
       <Text style={styles.note}>{t('appt.chatHint')}</Text>
 
       <Text style={styles.heading}>{t('appt.upcoming')}</Text>
@@ -200,44 +242,17 @@ export default function AppointmentsScreen() {
             <Text style={styles.body}>
               {t('referral.issued')}: {r.info.issuedOn ?? t('referral.dateUnknown')}
             </Text>
-            {editing?.id === r.document.id ? (
-              <View style={styles.gap}>
-                <TextInput
-                  accessibilityLabel={t('referral.validUntil')}
-                  value={editing.text}
-                  onChangeText={(text) => setEditing({ id: r.document.id, text })}
-                  placeholder="dd.mm.gggg"
-                  keyboardType="numbers-and-punctuation"
-                  autoFocus
-                  style={styles.input}
-                />
-                {editing.error ? <Text style={styles.error}>{t('appt.badDate')}</Text> : null}
-                <View style={styles.row}>
-                  <Pressable accessibilityRole="button" style={styles.small} onPress={() => setEditing(null)}>
-                    <Text style={styles.smallText}>{t('cancel')}</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    style={[styles.small, styles.primary]}
-                    onPress={() => saveValidity(r)}
-                  >
-                    <Text style={[styles.smallText, styles.primaryText]}>{t('appt.save')}</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityHint={t('referral.editValidity')}
-                style={styles.source}
-                onPress={() => setEditing({ id: r.document.id, text: r.validUntil ?? '' })}
-              >
-                <Label icon="edit" style={styles.body}>
-                  {t('referral.validUntil')}: {r.validUntil ?? '—'}
-                </Label>
-                {r.validityAssumed ? <Text style={styles.meta}>{t('referral.assumed')}</Text> : null}
-              </Pressable>
-            )}
+            {r.issuedBy ? (
+              <Text style={styles.body}>
+                {t('referral.issuedBy')}: {r.issuedBy}
+              </Text>
+            ) : null}
+            <Text style={styles.body}>
+              {t('referral.validUntil')}: {r.validUntil ?? '—'}
+            </Text>
+            {r.validityAssumed ? <Text style={styles.meta}>{t('referral.assumed')}</Text> : null}
+            {r.info.institution ? <Text style={styles.body}>{r.info.institution}</Text> : null}
+            {r.note ? <Text style={styles.meta}>{r.note}</Text> : null}
             <Text style={[styles.status, r.status === 'expiring' && styles.warn]}>{statusText(r)}</Text>
             {r.info.appointment ? (
               <Label icon="today" style={styles.body}>
@@ -245,13 +260,22 @@ export default function AppointmentsScreen() {
                 {r.info.appointment.time ? ` ${t('appt.at')} ${r.info.appointment.time}` : ''}
               </Label>
             ) : null}
-            <Pressable
-              accessibilityRole="link"
-              style={styles.source}
-              onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(r.document.id) } })}
-            >
-              <Label icon="doc" style={styles.link}>{r.document.name}</Label>
-            </Pressable>
+            <View style={styles.row}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.small}
+                onPress={() => router.push({ pathname: '/referral/edit', params: { docId: String(r.document.id) } })}
+              >
+                <Label icon="edit" style={styles.smallText}>{t('referral.edit')}</Label>
+              </Pressable>
+              <Pressable
+                accessibilityRole="link"
+                style={styles.small}
+                onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(r.document.id) } })}
+              >
+                <Label icon="doc" style={styles.smallText}>{t('appt.sourceDoc')}</Label>
+              </Pressable>
+            </View>
           </View>
         );
       })}
@@ -282,6 +306,17 @@ const styles = StyleSheet.create({
   link: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
   source: { minHeight: theme.touch, justifyContent: 'center' },
   questions: { alignSelf: 'flex-start' },
+  quote: { fontSize: 16, lineHeight: 22, fontStyle: 'italic', color: theme.color.text },
+  option: { flexDirection: 'row', alignItems: 'center', gap: theme.space.gap, minHeight: theme.touch },
+  optionIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: theme.color.tabActiveBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionText: { flex: 1, ...theme.type.strong, color: theme.color.text },
   gap: { gap: theme.space.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm },
   input: {

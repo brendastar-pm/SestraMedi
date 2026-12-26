@@ -1,13 +1,24 @@
 import { File } from 'expo-file-system';
 import { Label } from '../../components/ui/Label';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../components/ui/Text';
+import { KindPicker } from '../../components/KindPicker';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { findAuthorSpecialty, findNextVisit } from '../../features/appointments/parse';
+import { appointmentFromDocument, type Appointment } from '../../features/appointments/store';
 import { formatMedicine, kindLabel } from '../../features/documents/parse';
 import { findTakenDate, formatResultValue, isResult, resultValues } from '../../features/reports/labs';
-import { deleteDocument, documentPages, getDocument, type StoredDocument } from '../../features/documents/store';
+import {
+  deleteDocument,
+  documentPages,
+  getDocument,
+  setDocumentKind,
+  type StoredDocument,
+} from '../../features/documents/store';
 import { getDocumentNote, setDocumentNote } from '../../features/questions/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
@@ -21,15 +32,19 @@ export default function DocumentScreen() {
   const [doc, setDoc] = useState<StoredDocument | null>(null);
   const [question, setQuestion] = useState('');
   const [savedQuestion, setSavedQuestion] = useState('');
+  const [visitSaved, setVisitSaved] = useState<Appointment | null>(null);
 
-  useEffect(() => {
-    getDocument(db, Number(id)).then(async (d) => {
-      const note = d ? await getDocumentNote(db, d.id) : '';
-      setDoc(d);
-      setQuestion(note);
-      setSavedQuestion(note);
-    });
-  }, [db, id]);
+  useFocusEffect(
+    useCallback(() => {
+      getDocument(db, Number(id)).then(async (d) => {
+        const note = d ? await getDocumentNote(db, d.id) : '';
+        setDoc(d);
+        setQuestion(note);
+        setSavedQuestion(note);
+        setVisitSaved(d ? await appointmentFromDocument(db, d.id) : null);
+      });
+    }, [db, id]),
+  );
 
   // Saved by itself a moment after typing stops, so nothing is lost when leaving the screen.
   useEffect(() => {
@@ -43,6 +58,32 @@ export default function DocumentScreen() {
   if (!doc) return <Stack.Screen options={{ title: t('document.title') }} />;
 
   const values = resultValues(doc.text);
+  const visit = doc.parsed.kind !== 'referral' ? findNextVisit(doc.text, doc.parsed.date, new Date()) : undefined;
+
+  async function pickKind(kind: StoredDocument['parsed']['kind']) {
+    if (!doc) return;
+    await setDocumentKind(db, doc.id, kind);
+    setDoc(await getDocument(db, doc.id));
+  }
+
+  function addVisit() {
+    if (!doc || !visit) return;
+    const specialty = findAuthorSpecialty(doc.text)?.key;
+    router.push({
+      pathname: '/appointments/edit',
+      params: {
+        source: 'document',
+        sourceId: String(doc.id),
+        date: visit.date,
+        ...(visit.time ? { time: visit.time } : {}),
+        ...(specialty ? { specialty } : {}),
+        ...(doc.parsed.doctor ? { doctor: doc.parsed.doctor } : {}),
+        ...(doc.parsed.institution ? { institution: doc.parsed.institution } : {}),
+        quote: visit.quote,
+        ...(visit.approx ? { approx: '1' } : {}),
+      },
+    });
+  }
   const taken = isResult(doc.parsed.kind) ? findTakenDate(doc.text) : undefined;
   const fields: [StringKey, string | undefined][] = [
     ['field.kind', kindLabel(doc.parsed.kind, lang)],
@@ -87,6 +128,36 @@ export default function DocumentScreen() {
         </Pressable>
       ) : null}
       <Text style={styles.name}>{doc.name}</Text>
+
+      <Text style={styles.heading}>{t('doc.kindTitle')}</Text>
+      <KindPicker kind={doc.parsed.kind} onPick={pickKind} />
+      {doc.parsed.kind === 'referral' ? (
+        <Button
+          label={t('doc.referralCheck')}
+          icon="edit"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/referral/edit', params: { docId: String(doc.id) } })}
+        />
+      ) : null}
+
+      {visit ? (
+        <>
+          <Text style={styles.heading}>{t('visit.fromReport')}</Text>
+          <View style={styles.card}>
+            <Text style={[styles.text, styles.quote]}>„{visit.quote}“</Text>
+            <Text style={[styles.text, styles.label]}>
+              {visit.date}.{visit.time ? ` ${t('appt.at')} ${visit.time}` : ''}
+            </Text>
+            {visit.approx ? <Badge label={t('visit.approx')} tone="attention" icon="clock" /> : null}
+            <Text style={styles.note}>{visit.approx ? t('visit.approxHint') : t('visit.quoteNote')}</Text>
+            {visitSaved ? (
+              <Badge label={t('visit.added')} tone="success" icon="check" />
+            ) : (
+              <Button label={t('visit.add')} icon="today" compact onPress={addVisit} />
+            )}
+          </View>
+        </>
+      ) : null}
 
       <Text style={styles.heading}>{t('document.read')}</Text>
       <View style={styles.card}>
@@ -188,6 +259,7 @@ const styles = StyleSheet.create({
   },
   text: { fontSize: theme.font.body, color: theme.color.text, lineHeight: 28 },
   label: { fontWeight: '600' },
+  quote: { fontStyle: 'italic' },
   small: { fontSize: theme.font.small, color: theme.color.text, lineHeight: 24 },
   flagged: { backgroundColor: theme.color.attentionBg, borderRadius: 8, paddingHorizontal: 4 },
   note: { fontSize: theme.font.small, color: theme.color.textMuted, lineHeight: 24 },

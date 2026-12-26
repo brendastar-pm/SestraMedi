@@ -70,10 +70,10 @@ Znak Amive: levi luk zelen `#00A486`, desni plav `#0372BC`, otvoreni na vrhu, na
 - **Danas**: veliki naslov i datum, sledeći termin na vrhu, lekovi grupisani po dobu dana
   (Jutro – sunce, Podne – podne, Veče – mesec) u jednoj kartici sa linijama; aktivnosti „Fleksibilno“.
 - **Termin**: levo blok 56 dp (`#E3F0F8`, „DANAS“ / vreme), desno ko, gde (ikonica pin), oznaka.
-- **Papiri**: pretraga, filteri, redovi sa ikonicom papira (44 × 52), naslov, „lekar · datum“,
-  oznaka „Ističe za N dana“, strelica; na dnu „Slikaj novi papir“.
+- **Dokumenta** (u nacrtu „Papiri“): pretraga, filteri, redovi sa ikonicom papira (44 × 52), naslov, „lekar · datum“,
+  oznaka „Ističe za N dana“, strelica; na dnu „Slikaj novi dokument“.
 - **Traka za pisanje**: kamera (48), polje (48, krem), mikrofon 56 petrolej, najveće dugme na ekranu;
   kad ima teksta, umesto mikrofona je „pošalji“.
 - **Navigacija**: glavni ekran je samo razgovor sa Milom; sve ostalo je iza menija gore desno
-  (ikonica sa tri crte), u redovima sa ikonicom kao lista Papira. Donja traka sa 4 kartice iz nacrta
+  (ikonica sa tri crte), u redovima sa ikonicom kao lista Dokumenata. Donja traka sa 4 kartice iz nacrta
   se ne koristi (odluka 9.12.2026).

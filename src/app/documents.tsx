@@ -25,7 +25,7 @@ function capitalize(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
-/** "Papiri": every document on this phone, newest first; search, filters, one button to add. */
+/** "Dokumenta": every document on this phone, newest first; search, filters, one button to add. */
 export default function DocumentsScreen() {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();

@@ -7,6 +7,7 @@
  *
  * Pure module: no React/Expo imports, tested in tests/reports.test.ts.
  */
+import { metricKey } from './metrics.ts';
 import type { DocKind } from '../documents/parse.ts';
 import { extractMeasurements, type Measurement } from '../documents/measurements.ts';
 
@@ -195,7 +196,7 @@ export function measuredLabels(entries: ResultEntry[]): string[] {
   const count = new Map<string, { label: string; n: number }>();
   for (const e of entries) {
     for (const v of e.values) {
-      const k = fold(v.label);
+      const k = metricKey(v.label);
       const c = count.get(k) ?? { label: v.label, n: 0 };
       c.n += 1;
       count.set(k, c);
@@ -213,7 +214,7 @@ export function seriesFor(entries: ResultEntry[], label: string): Series[] {
   for (const e of entries) {
     if (!e.date) continue;
     for (const v of e.values) {
-      if (fold(v.label) !== fold(label)) continue;
+      if (metricKey(v.label) !== metricKey(label)) continue;
       const value = numeric(v.value);
       if (value === undefined) continue;
       const unitKey = fold(v.unit ?? '');

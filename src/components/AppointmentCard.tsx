@@ -42,6 +42,7 @@ export function AppointmentCard({ a, note }: { a: Appointment; note?: string }) 
             <Text style={styles.whereText}>{where}</Text>
           </View>
         ) : null}
+        {a.approx ? <Badge label={t('visit.approx')} tone="attention" icon="clock" /> : null}
         {note ? <Badge label={note} tone="info" /> : null}
       </View>
     </Pressable>
