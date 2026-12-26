@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { deleteAllDocumentFiles } from '../features/documents/store';
 import { deleteAllRecordings } from '../features/questions/recordings';
+import { deleteFileKey, purgePlain } from '../features/privacy/vault';
 
 export const DB_NAME = 'sestramedi.db';
 const KEY_NAME = 'sestramedi.db.key';
@@ -188,5 +189,8 @@ export async function deleteAllData(db: SQLiteDatabase): Promise<void> {
   );
   deleteAllDocumentFiles();
   deleteAllRecordings();
+  purgePlain();
+  // Without the key no copy of a file could ever be read again; a new one is made when needed.
+  await deleteFileKey();
   // TODO(phase 4): also delete cloud backup copies.
 }

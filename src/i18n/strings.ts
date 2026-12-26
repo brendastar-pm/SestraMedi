@@ -20,7 +20,7 @@ const sr = {
   'section.language': 'Jezik',
   comingSoon: 'Ovaj deo je u izradi.',
   'privacy.intro':
-    'Vaši podaci ostaju na ovom telefonu. Baza podataka je šifrovana, a dokumenti i snimci su zaštićeni u delu memorije kom samo Amiva ima pristup. Ovde odlučujete šta sme dalje.',
+    'Vaši podaci su šifrovani i ostaju na ovom telefonu. Ovde odlučujete šta sme dalje.',
   'privacy.consents': 'Saglasnosti',
   'consent.health_data': 'Čuvanje mojih zdravstvenih podataka na ovom telefonu',
   'consent.ai_cloud': 'Slanje teksta nalaza AI modelu, bez imena i LBO broja',
@@ -321,6 +321,7 @@ const sr = {
   'settings.desc.privacy': 'Šta je sačuvano i brisanje',
   'settings.desc.language': 'Srpski ili engleski',
   'nav.toChat': 'Razgovor',
+  'vault.migrating': 'Šifrujem dokumente i snimke… {done} od {total}',
   'questions.noDoctor': 'Bez lekara',
   'questions.count': 'otvorenih: {n}',
   'questions.nextVisit': 'Sledeći pregled',
@@ -503,7 +504,7 @@ const en: Record<StringKey, string> = {
   'section.language': 'Language',
   comingSoon: 'This part is being built.',
   'privacy.intro':
-    'Your data stays on this phone. The database is encrypted, and documents and recordings are protected in storage only Amiva can access. Here you decide what may leave it.',
+    'Your data is encrypted and stays on this phone. Here you decide what may leave it.',
   'privacy.consents': 'Consents',
   'consent.health_data': 'Store my health data on this phone',
   'consent.ai_cloud': 'Send report text to an AI model, without name or insurance number',
@@ -804,6 +805,7 @@ const en: Record<StringKey, string> = {
   'settings.desc.privacy': 'What is stored, and deleting it',
   'settings.desc.language': 'Serbian or English',
   'nav.toChat': 'Chat',
+  'vault.migrating': 'Encrypting documents and recordings… {done} of {total}',
   'questions.noDoctor': 'No doctor',
   'questions.count': 'open: {n}',
   'questions.nextVisit': 'Next appointment',

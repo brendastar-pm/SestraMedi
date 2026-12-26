@@ -27,8 +27,12 @@ Pre objave, van koda: DPIA, evidencija obrade, ugovor o obradi sa AI provajderom
 Claude API trenutno nema EU obradu, pa treba standardne ugovorne klauzule ili EU provajder), politika privatnosti SR/EN,
 procedura za povredu podataka (72 sata), pravni subjekt kao rukovalac.
 
-## Šifrovanje: trenutno stanje
+## Šifrovanje
 
-- Šifrovana je baza (SQLCipher, ključ u Keystore/Keychain): terapija, termini, uputi, pitanja, prepoznat tekst dokumenata.
-- Fajlovi dokumenata (slike, PDF) i glasovni snimci za sada nisu šifrovani. Štiti ih izolacija aplikacije (druge aplikacije ne mogu da ih čitaju) i `allowBackup: false`. Šifrovanje fajlova (AES-256-GCM, ključ u secure-store) je sledeći korak.
-- Tekst na stranici Privatnost to tačno kaže i biće promenjen tek kad i fajlovi budu šifrovani.
+- **Baza** (SQLCipher, ključ u Keystore/Keychain): terapija, termini, uputi, pitanja, prepoznat tekst dokumenata.
+- **Fajlovi** (slike i PDF dokumenata, slike stranica, snimljeni odgovori): AES-256-GCM, svaki fajl sa svojim slučajnim IV (96 bita) i oznakom autentičnosti (128 bita); format `AMV1 | IV | šifrovani tekst | oznaka` (`src/features/privacy/sealed.ts`, `vault.ts`). Izmenjen ili tuđ fajl se ne otvara.
+- **Ključ za fajlove** se pravi na telefonu i čuva samo u Android Keystore / iOS Keychain (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`): ne ide u rezervnu kopiju i ne prelazi na drugi uređaj. „Obriši sve podatke“ briše i ključ.
+- **Dešifrovana kopija** postoji samo u kešu aplikacije (`cache/plain`), dok se fajl prikazuje ili pušta, i briše se kad aplikacija ode u pozadinu i pri svakom pokretanju. Izuzetak: kad korisnik otvori fajl u drugoj aplikaciji na telefonu, kopija ostaje dok se Amiva ponovo ne otvori.
+- **Privremeni fajlovi** (kamera, birač fajlova, čitanje teksta, PDF stranice, nedovršeno diktiranje) briše se pri pokretanju; novi dokument se čita u kešu, a u trajnu memoriju ide samo šifrovan.
+- **Prelazak**: fajlovi sačuvani pre šifrovanja šifruju se sami pri prvom pokretanju nove verzije (prikazuje se napredak); postupak se može ponoviti bez štete.
+- **Brzina** (emulator, Apple M-serija): dokument od 3 fotografije (4,8 MB) šifruje se za ~0,2 s i otvara za ~0,08 s; snimak od 2 minuta (3,8 MB) ~0,02 s. Na slabijem telefonu (npr. Redmi 8) očekujemo do ~1 s; proveriti na uređaju.

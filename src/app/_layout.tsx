@@ -11,6 +11,7 @@ import { DB_NAME, initDatabase } from '../data/db';
 import { rescheduleReminders } from '../features/therapy/notify';
 import { I18nProvider, useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
+import { FileVault } from '../components/FileVault';
 
 function MenuButton() {
   const { t } = useI18n();
@@ -176,6 +177,7 @@ export default function RootLayout() {
           <StatusBar style="dark" />
           <AppStack />
           <Reminders />
+          <FileVault />
         </I18nProvider>
       </SQLiteProvider>
     </SafeAreaProvider>

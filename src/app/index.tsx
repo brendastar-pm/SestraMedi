@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { loadMilaData } from '../features/nurse/data';
 import { gpReminderText, pendingPrescriptions } from '../components/GpReminder';
@@ -29,6 +29,7 @@ import { respond } from '../features/nurse/respond';
 import { classify } from '../features/nurse/safety';
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
+import { VaultImage } from '../components/VaultImage';
 
 interface Message {
   id: string;
@@ -256,7 +257,7 @@ export default function ChatScreen() {
                 style={bubbleStyle}
                 onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(id) } })}
               >
-                {preview ? <Image source={{ uri: preview }} style={styles.thumb} resizeMode="cover" /> : null}
+                {preview ? <VaultImage uri={preview} style={styles.thumb} resizeMode="cover" /> : null}
                 <Text style={styles.bubbleText}>{item.body}</Text>
               </Pressable>
             );

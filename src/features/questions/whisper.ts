@@ -4,6 +4,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { initWhisper, type WhisperContext } from 'whisper.rn/index';
 import { getSetting, setSetting } from '../../data/db';
 import { recordingUri } from './recordings';
+import { plainUri } from '../privacy/vault';
 import { saveTranscript } from './store';
 import { cleanTranscript, SILENCE_LEVEL, toFilePath, toLatin, wavLoudness } from './transcript';
 
@@ -60,7 +61,7 @@ export async function downloadModel(onProgress: (fraction: number) => void, sign
   }
   const dest = modelFile();
   if (dest.exists) dest.delete();
-  tmp.move(dest);
+  await tmp.move(dest);
   // A model from an earlier version (ggml-base) is no longer used: free the space.
   for (const item of modelDir().list()) {
     if (item instanceof File && item.name.startsWith('ggml-') && item.name !== MODEL.name) item.delete();
@@ -145,7 +146,8 @@ export function startTranscription(
     try {
       if (!context) context = initWhisper({ filePath: modelFile().uri });
       const ctx = await context;
-      const { promise } = ctx.transcribe(toFilePath(recordingUri(audioPath)), {
+      const audio = await plainUri(recordingUri(audioPath));
+      const { promise } = ctx.transcribe(toFilePath(audio), {
         language: 'sr',
         maxThreads: 4,
         // Nudges Whisper towards Latin script and medical vocabulary.

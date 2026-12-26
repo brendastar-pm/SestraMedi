@@ -3,7 +3,7 @@ import { Label } from '../../components/ui/Label';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../components/ui/Text';
 import { KindPicker } from '../../components/KindPicker';
 import { Badge } from '../../components/ui/Badge';
@@ -24,6 +24,8 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
 import { theme } from '../../theme';
 import { KeyboardSafe } from '../../components/KeyboardSafe';
+import { VaultImage } from '../../components/VaultImage';
+import { keepPlainWhileAway, plainUri } from '../../features/privacy/vault';
 
 /** One document: preview, what was read from it, the full text, and delete. */
 export default function DocumentScreen() {
@@ -115,9 +117,12 @@ export default function DocumentScreen() {
       router.push({ pathname: '/viewer/[id]', params: { id: String(doc.id) } });
       return;
     }
-    const file = new File(doc.filePath);
-    if (await file.canPreview({ mimeType: doc.mimeType }))
+    // The phone's app gets a decrypted copy, kept until Amiva is opened again.
+    const file = new File(await plainUri(doc.filePath));
+    if (await file.canPreview({ mimeType: doc.mimeType })) {
+      keepPlainWhileAway();
       await file.preview({ title: doc.name, mimeType: doc.mimeType });
+    }
   }
 
   return (
@@ -126,7 +131,7 @@ export default function DocumentScreen() {
         <Stack.Screen options={{ title: t('document.title') }} />
         {doc.previewPath ? (
           <Pressable accessibilityRole="button" accessibilityLabel={t('document.open')} onPress={openOriginal}>
-            <Image source={{ uri: doc.previewPath }} style={styles.preview} resizeMode="contain" />
+            <VaultImage uri={doc.previewPath} style={styles.preview} resizeMode="contain" />
           </Pressable>
         ) : null}
         <Text style={styles.name}>{doc.name}</Text>

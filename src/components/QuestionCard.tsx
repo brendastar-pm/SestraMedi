@@ -14,6 +14,7 @@ import { Text, TextInput } from './ui/Text';
 import { getSetting, setSetting } from '../data/db';
 import { AnswerTranscript } from './AnswerTranscript';
 import { recordingExists, recordingUri } from '../features/questions/recordings';
+import { usePlainUri } from './usePlainUri';
 import { specialtyByKey, specialtyForSr } from '../features/appointments/parse';
 import {
   answerQuestion,
@@ -328,7 +329,8 @@ function Recorder({ onCancel, onSaved }: { onCancel: () => void; onSaved: (uri: 
 
 function Playback({ path, seconds, onDelete }: { path: string; seconds: number; onDelete: () => void }) {
   const { t } = useI18n();
-  const player = useAudioPlayer(recordingUri(path));
+  const plain = usePlainUri(recordingUri(path));
+  const player = useAudioPlayer(plain);
   const exists = recordingExists(path);
   const status = useAudioPlayerStatus(player);
   const total = status.duration || seconds;

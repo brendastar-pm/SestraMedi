@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { ScreenTitle } from '../components/ui/ScreenTitle';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Badge } from '../components/ui/Badge';
 import { Icon } from '../components/ui/Icon';
 import { Text } from '../components/ui/Text';
@@ -21,6 +21,7 @@ import {
 import { latestMetrics } from '../features/reports/metrics';
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
+import { VaultImage } from '../components/VaultImage';
 
 interface Row extends ResultEntry {
   doc: StoredDocument;
@@ -159,7 +160,7 @@ export default function ReportsScreen() {
               style={styles.thumb}
             >
               {r.doc.previewPath ? (
-                <Image source={{ uri: r.doc.previewPath }} style={styles.thumbImage} resizeMode="cover" />
+                <VaultImage uri={r.doc.previewPath} style={styles.thumbImage} resizeMode="cover" />
               ) : (
                 <Icon name="doc" />
               )}

@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { AttachSheet } from '../components/AttachSheet';
 import { Button } from '../components/ui/Button';
 import { ScreenTitle } from '../components/ui/ScreenTitle';
@@ -13,6 +13,7 @@ import { deleteDocument, listDocuments, type StoredDocument } from '../features/
 import { progressLabel, useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
 import { useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
+import { VaultImage } from '../components/VaultImage';
 
 const FILTERS: { value: DocFilter; label: 'docs.all' | 'docs.reports' | 'docs.referrals' | 'docs.prescriptions' }[] = [
   { value: 'all', label: 'docs.all' },
@@ -122,7 +123,7 @@ export default function DocumentsScreen() {
             onLongPress={() => confirmDelete(item)}
           >
             {item.previewPath ? (
-              <Image source={{ uri: item.previewPath }} style={styles.tile} />
+              <VaultImage uri={item.previewPath} style={styles.tile} />
             ) : (
               <View style={styles.tile}>
                 <Icon name="doc" />

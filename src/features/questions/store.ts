@@ -220,7 +220,7 @@ export async function saveRecording(db: SQLiteDatabase, id: number, uri: string,
     'SELECT audio_path FROM questions WHERE id = ?',
     id,
   );
-  const path = keepRecording(uri, id);
+  const path = await keepRecording(uri, id);
   await db.runAsync(
     `UPDATE questions SET audio_path = ?, audio_seconds = ?, answered = 1, transcript = NULL, transcript_at = NULL,
        answered_at = COALESCE(answered_at, datetime('now')) WHERE id = ?`,
