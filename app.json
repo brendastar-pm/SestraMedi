@@ -49,6 +49,12 @@
         }
       ],
       [
+        "expo-calendar",
+        {
+          "calendarPermission": "Amiva upisuje Vaše preglede u kalendar koji izaberete, samo kad to uključite."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#2F7A7C"

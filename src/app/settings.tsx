@@ -7,6 +7,7 @@ import { theme } from '../theme';
 const ITEMS: MenuItem[] = [
   { label: 'section.privacy', desc: 'settings.desc.privacy', href: '/privacy', icon: 'lock' },
   { label: 'section.language', desc: 'settings.desc.language', href: '/language', icon: 'globe' },
+  { label: 'section.calendar', desc: 'settings.desc.calendar', href: '/calendar', icon: 'today' },
   { label: 'section.alarms', desc: 'settings.desc.alarms', href: '/alarms', icon: 'bell' },
 ];
 

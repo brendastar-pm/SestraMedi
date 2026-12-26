@@ -20,6 +20,7 @@ import { weekdayOf } from '../../features/therapy/schedule';
 import { useI18n } from '../../i18n/I18nProvider';
 import { theme } from '../../theme';
 import { KeyboardSafe } from '../../components/KeyboardSafe';
+import { CalendarButton } from '../../components/CalendarButton';
 
 /** One appointment, with the questions to ask at it and their answers. */
 export default function AppointmentScreen() {
@@ -93,6 +94,7 @@ export default function AppointmentScreen() {
             >
               <Label icon="edit" style={styles.smallText}>{t('appt.edit')}</Label>
             </Pressable>
+            <CalendarButton appt={appt} />
             {appt.sourceType === 'document' && appt.sourceId ? (
               <Pressable
                 accessibilityRole="button"

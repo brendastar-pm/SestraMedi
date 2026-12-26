@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { calendarChanged } from '../features/calendar/sync';
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, useContext, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -122,9 +123,10 @@ const VISIT_BUTTON: Record<VisitMark, 'visit.markAttended' | 'visit.markMissed' 
 /** "Bila sam na pregledu" / "Nisam bila" / "Otkazano"; after a visit, a way to add the report. */
 export function VisitControls({ a, onChange }: { a: Appointment; onChange: () => void }) {
   const db = useSQLiteContext();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const set = async (s: VisitMark | null) => {
     await setVisitStatus(db, a.id, s);
+    calendarChanged(db, lang);
     onChange();
   };
   if (a.visitStatus) {

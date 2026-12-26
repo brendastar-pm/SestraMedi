@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { calendarChanged } from '../../features/calendar/sync';
 import { ScreenTitle } from '../../components/ui/ScreenTitle';
 import { Label } from '../../components/ui/Label';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -150,6 +151,7 @@ export default function AppointmentsScreen() {
                   style: 'destructive',
                   onPress: async () => {
                     await deleteAppointment(db, a.id);
+                    calendarChanged(db, lang);
                     reload();
                   },
                 },

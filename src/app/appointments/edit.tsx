@@ -1,4 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { calendarChanged } from '../../features/calendar/sync';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -92,6 +93,7 @@ export default function AppointmentEdit() {
         sourceId ? 'document' : params.source === 'chat' ? 'chat' : 'manual',
         sourceId,
       );
+    calendarChanged(db, lang);
     if (params.source === 'chat' || params.source === 'document') router.replace('/appointments');
     else router.back();
   }

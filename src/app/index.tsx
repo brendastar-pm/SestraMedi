@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { calendarChanged } from '../features/calendar/sync';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardSafe } from '../components/KeyboardSafe';
@@ -298,6 +299,7 @@ export default function ChatScreen() {
                           sourceId ?? null,
                         );
                         setApptState(item.id, 'saved', saved);
+                        calendarChanged(db, lang);
                       }}
                     >
                       <Text style={[styles.cardButtonText, { color: theme.color.onPrimary }]}>{t('appt.chatYes')}</Text>

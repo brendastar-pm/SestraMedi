@@ -1,4 +1,5 @@
 import { Stack, router } from 'expo-router';
+import { calendarChanged } from '../features/calendar/sync';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
@@ -103,8 +104,12 @@ function Reminders() {
 
   useEffect(() => {
     rescheduleReminders(db, lang);
+    calendarChanged(db, lang);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') rescheduleReminders(db, lang);
+      if (state === 'active') {
+        rescheduleReminders(db, lang);
+        calendarChanged(db, lang);
+      }
     });
     return () => sub.remove();
   }, [db, lang]);
@@ -179,6 +184,7 @@ function AppStack() {
       <Stack.Screen name="privacy" options={inner(t('section.privacy'))} />
       <Stack.Screen name="language" options={inner(t('section.language'))} />
       <Stack.Screen name="alarms" options={inner(t('section.alarms'))} />
+      <Stack.Screen name="calendar" options={inner(t('section.calendar'))} />
       <Stack.Screen name="document/[id]" options={inner(t('document.title'))} />
       <Stack.Screen name="viewer/[id]" options={inner(t('document.title'))} />
       <Stack.Screen name="therapy/[id]" options={inner(t('section.medications'))} />

@@ -162,6 +162,10 @@ const MIGRATIONS: string[] = [
    );
    ALTER TABLE appointments ADD COLUMN visit_status TEXT;
    ALTER TABLE appointments ADD COLUMN visit_status_at TEXT;`,
+  // 13: the phone's calendar (opt-in): which appointments go there, and the event made for each.
+  `ALTER TABLE appointments ADD COLUMN calendar_wanted INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE appointments ADD COLUMN calendar_event_id TEXT;
+   ALTER TABLE appointments ADD COLUMN calendar_key TEXT;`,
 ];
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
