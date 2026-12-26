@@ -26,3 +26,9 @@ Osnov obrade je izričita saglasnost, posebno za svaku svrhu. Sve je isključeno
 Pre objave, van koda: DPIA, evidencija obrade, ugovor o obradi sa AI provajderom (nulto čuvanje podataka;
 Claude API trenutno nema EU obradu, pa treba standardne ugovorne klauzule ili EU provajder), politika privatnosti SR/EN,
 procedura za povredu podataka (72 sata), pravni subjekt kao rukovalac.
+
+## Šifrovanje: trenutno stanje
+
+- Šifrovana je baza (SQLCipher, ključ u Keystore/Keychain): terapija, termini, uputi, pitanja, prepoznat tekst dokumenata.
+- Fajlovi dokumenata (slike, PDF) i glasovni snimci za sada nisu šifrovani. Štiti ih izolacija aplikacije (druge aplikacije ne mogu da ih čitaju) i `allowBackup: false`. Šifrovanje fajlova (AES-256-GCM, ključ u secure-store) je sledeći korak.
+- Tekst na stranici Privatnost to tačno kaže i biće promenjen tek kad i fajlovi budu šifrovani.

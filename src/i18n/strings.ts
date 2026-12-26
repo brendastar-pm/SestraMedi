@@ -19,7 +19,8 @@ const sr = {
   'section.privacy': 'Privatnost i podaci',
   'section.language': 'Jezik',
   comingSoon: 'Ovaj deo je u izradi.',
-  'privacy.intro': 'Vaši podaci su šifrovani i ostaju na ovom telefonu. Ovde odlučujete šta sme dalje.',
+  'privacy.intro':
+    'Vaši podaci ostaju na ovom telefonu. Baza podataka je šifrovana, a dokumenti i snimci su zaštićeni u delu memorije kom samo Amiva ima pristup. Ovde odlučujete šta sme dalje.',
   'privacy.consents': 'Saglasnosti',
   'consent.health_data': 'Čuvanje mojih zdravstvenih podataka na ovom telefonu',
   'consent.ai_cloud': 'Slanje teksta nalaza AI modelu, bez imena i LBO broja',
@@ -485,7 +486,8 @@ const en: Record<StringKey, string> = {
   'section.privacy': 'Privacy and data',
   'section.language': 'Language',
   comingSoon: 'This part is being built.',
-  'privacy.intro': 'Your data is encrypted and stays on this phone. Here you decide what may leave it.',
+  'privacy.intro':
+    'Your data stays on this phone. The database is encrypted, and documents and recordings are protected in storage only Amiva can access. Here you decide what may leave it.',
   'privacy.consents': 'Consents',
   'consent.health_data': 'Store my health data on this phone',
   'consent.ai_cloud': 'Send report text to an AI model, without name or insurance number',
