@@ -149,6 +149,19 @@ const MIGRATIONS: string[] = [
    ALTER TABLE therapy_items ADD COLUMN prescribed_on TEXT;
    ALTER TABLE therapy_items ADD COLUMN prescribing_checked INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE therapy_items ADD COLUMN recommended_by TEXT;`,
+  // 12: doses the user marked taken or not, and whether a visit happened.
+  `CREATE TABLE IF NOT EXISTS dose_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     therapy_id INTEGER NOT NULL,
+     date TEXT NOT NULL,
+     planned TEXT NOT NULL DEFAULT '',
+     status TEXT NOT NULL CHECK (status IN ('taken','skipped')),
+     taken_at TEXT,
+     noted_at TEXT NOT NULL DEFAULT (datetime('now')),
+     UNIQUE (therapy_id, date, planned)
+   );
+   ALTER TABLE appointments ADD COLUMN visit_status TEXT;
+   ALTER TABLE appointments ADD COLUMN visit_status_at TEXT;`,
 ];
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
@@ -185,7 +198,7 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
 /** GDPR art. 17: erase everything this app stores on the device. */
 export async function deleteAllData(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(
-    'DELETE FROM messages; DELETE FROM consents; DELETE FROM questions; DELETE FROM appointments; DELETE FROM referral_edits; DELETE FROM referral_fields; DELETE FROM therapy_items; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
+    'DELETE FROM messages; DELETE FROM consents; DELETE FROM questions; DELETE FROM appointments; DELETE FROM referral_edits; DELETE FROM referral_fields; DELETE FROM therapy_items; DELETE FROM dose_log; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
   );
   deleteAllDocumentFiles();
   deleteAllRecordings();

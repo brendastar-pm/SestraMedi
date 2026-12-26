@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import type { VisitMark } from '../therapy/adherence';
 import { addTextDocument, listDocuments, setDocumentKind, type StoredDocument } from '../documents/store';
 import {
   findAuthorSpecialty,
@@ -63,6 +64,8 @@ export interface Appointment {
   approx: boolean;
   /** The report's words the appointment was read from. */
   quote: string | null;
+  /** What the user wrote down after the day: was there, was not, or it was cancelled. */
+  visitStatus: VisitMark | null;
 }
 
 export interface AppointmentInput {
@@ -91,6 +94,7 @@ interface Row {
   source_id: number | null;
   approx: number;
   quote: string | null;
+  visit_status: string | null;
 }
 
 /** dd.mm.yyyy → YYYY-MM-DD, so that dates sort as text. */
@@ -253,6 +257,7 @@ export async function listAppointments(db: SQLiteDatabase): Promise<Appointment[
     sourceId: r.source_id,
     approx: r.approx === 1,
     quote: r.quote,
+    visitStatus: (r.visit_status as VisitMark | null) ?? null,
   }));
 }
 
@@ -316,3 +321,13 @@ export async function deleteAppointment(db: SQLiteDatabase, id: number): Promise
 }
 
 export { findAuthorSpecialty };
+
+/** "Bila sam", "Nisam bila", "Otkazano", or null to take it back. */
+export async function setVisitStatus(db: SQLiteDatabase, id: number, status: VisitMark | null): Promise<void> {
+  await db.runAsync(
+    "UPDATE appointments SET visit_status = ?, visit_status_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END WHERE id = ?",
+    status,
+    status,
+    id,
+  );
+}

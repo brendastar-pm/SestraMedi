@@ -219,6 +219,7 @@ export async function setTherapyStopped(db: SQLiteDatabase, id: number, stopped:
 }
 
 export async function deleteTherapyForDocument(db: SQLiteDatabase, documentId: number): Promise<void> {
+  await db.runAsync('DELETE FROM dose_log WHERE therapy_id IN (SELECT id FROM therapy_items WHERE document_id = ?)', documentId);
   await db.runAsync('DELETE FROM therapy_items WHERE document_id = ?', documentId);
 }
 
