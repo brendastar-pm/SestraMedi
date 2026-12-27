@@ -132,7 +132,7 @@ export default function TherapyItemScreen() {
           </View>
         )}
 
-        <Text style={styles.heading}>{t('therapy.times')}</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{t('therapy.times')}</Text>
         <View style={styles.card}>
           {plan.times.length ? <Text style={styles.times}>{plan.times.join('   ')}</Text> : null}
           {plan.weekday !== undefined ? <Text style={styles.value}>{t(`day.${plan.weekday}` as StringKey)}</Text> : null}
@@ -181,7 +181,7 @@ export default function TherapyItemScreen() {
           ) : null}
         </View>
 
-        <Text style={styles.heading}>{t('therapy.from')}</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{t('therapy.from')}</Text>
         <View style={styles.card}>
           {item.documentId ? (
             <Pressable

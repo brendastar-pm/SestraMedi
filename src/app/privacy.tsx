@@ -55,7 +55,7 @@ export default function PrivacyScreen() {
     <ScrollView contentContainerStyle={styles.page}>
       <Text style={styles.intro}>{t('privacy.intro')}</Text>
 
-      <Text style={styles.heading}>{t('privacy.consents')}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('privacy.consents')}</Text>
       {PURPOSES.map((p) => (
         <View key={p} style={styles.row}>
           <Text style={styles.label}>{t(`consent.${p}` as StringKey)}</Text>
@@ -67,13 +67,13 @@ export default function PrivacyScreen() {
         </View>
       ))}
 
-      <Text style={styles.heading}>{t('privacy.myData')}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('privacy.myData')}</Text>
       {actions.map((a) => (
         <Pressable key={a} style={styles.row} accessibilityRole="button" onPress={() => Alert.alert(t('comingSoon'))}>
           <Text style={styles.label}>{t(a)}</Text>
         </Pressable>
       ))}
-      <Text style={styles.heading}>{t('privacy.model')}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('privacy.model')}</Text>
       <Text style={styles.intro}>
         {hasModel ? t('privacy.modelOn').replace('{mb}', String(MODEL_MB)) : t('privacy.modelOff')}
       </Text>

@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { calendarChanged } from '../features/calendar/sync';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { ActionCard, type ActionRequest } from '../components/ActionCard';
 import { TherapyOfferCard } from '../components/TherapyOfferCard';
@@ -105,6 +105,15 @@ export default function ChatScreen() {
   const { upload, busy, progress } = useDocumentUpload();
   // TODO(phase 1): load and save messages in the encrypted database.
   const [messages, setMessages] = useState<Message[]>([{ id: 'greeting', author: 'nurse', body: t('nurseGreeting') }]);
+  // Mila's answer is read out by TalkBack without moving focus away from the message box (WCAG 4.1.3).
+  const announced = useRef('greeting');
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (!last || last.id === announced.current || last.author !== 'nurse') return;
+    announced.current = last.id;
+    const text = last.body || (last.offer ? t('offer.waiting') : last.action ? t('act.checkCard') : '');
+    if (text) AccessibilityInfo.announceForAccessibility(text);
+  }, [messages, t]);
 
   // Opened from a medicine reminder: the reminder comes into the chat, once per reminder.
   const params = useLocalSearchParams<{ reminder?: string }>();

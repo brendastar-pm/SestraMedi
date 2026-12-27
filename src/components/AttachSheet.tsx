@@ -27,7 +27,7 @@ export function AttachSheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('cancel')} />
+      <Pressable accessibilityRole="button" style={styles.backdrop} onPress={onClose} accessibilityLabel={t('cancel')} />
       <View style={[styles.sheet, { paddingBottom: insets.bottom + theme.space.md }]}>
         <Text style={styles.title}>{t('attachTitle')}</Text>
         {OPTIONS.map((o) => (

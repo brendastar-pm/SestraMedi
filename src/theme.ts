@@ -6,8 +6,8 @@
 export const theme = {
   color: {
     text: '#14323A', // all text and icons
-    textMuted: '#3E5459', // descriptions, times, labels (7:1)
-    primary: '#2F7A7C', // main action, active tab
+    textMuted: '#3C5156', // descriptions, times, labels (7:1 on every background)
+    primary: '#215657', // main action, active tab; white text on it 7:1 (WCAG AAA 1.4.6)
     onPrimary: '#FFFFFF',
     success: '#00A486', // the mark, confirmation icons (never behind text)
     info: '#0372BC', // appointments, noon icons
@@ -17,17 +17,18 @@ export const theme = {
     userBubble: '#E3F0F8',
     nurseBubble: '#FFFFFF',
     successBg: '#E0F5EF',
-    successText: '#0B6B57',
+    successText: '#095B4A',
     attentionBg: '#FFEBD6',
     attentionSoft: '#FFF4E8',
-    attentionText: '#8A4500',
+    attentionText: '#7B3D00',
     errorBg: '#FDECEA',
-    danger: '#B42318',
+    danger: '#9B1E15',
     infoBg: '#E3F0F8',
-    infoText: '#025E9C',
+    infoText: '#025288',
     neutralBg: '#F1ECE6',
     tabActiveBg: '#E1EFEE',
-    border: '#E6DED5', // bars, inputs
+    border: '#E6DED5', // bars, cards (decoration only)
+    inputBorder: '#71878B', // the edge of a field: 3:1 on every background (WCAG 1.4.11)
     divider: '#EEE8E1', // lines inside a card
   },
   fontFamily: 'Nunito',

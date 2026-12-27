@@ -130,10 +130,10 @@ export default function DocumentsScreen() {
               </View>
             )}
             <View style={styles.body}>
-              <Text style={styles.title} numberOfLines={1}>
+              <Text style={styles.title} numberOfLines={3}>
                 {capitalize(kindLabel(item.parsed.kind, lang))}
               </Text>
-              <Text style={styles.meta} numberOfLines={2}>
+              <Text style={styles.meta} numberOfLines={4}>
                 {[item.parsed.doctor, item.parsed.date].filter(Boolean).join(' · ') || item.name}
               </Text>
             </View>

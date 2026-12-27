@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { Text as RNText, TextInput as RNTextInput } from 'react-native';
+import { StyleSheet, Text as RNText, TextInput as RNTextInput } from 'react-native';
 import { theme } from '../../theme';
 
 /**
@@ -12,6 +12,11 @@ export function Text({ style, ...props }: ComponentProps<typeof RNText>) {
   return <RNText {...props} style={[font, style]} />;
 }
 
+/** A field's edge is always 3:1 against the page (WCAG 1.4.11), whatever the screen's style says. */
 export function TextInput({ style, ...props }: ComponentProps<typeof RNTextInput>) {
-  return <RNTextInput {...props} style={[font, style]} />;
+  const flat = StyleSheet.flatten(style) ?? {};
+  const edged = flat.borderWidth || flat.borderBottomWidth ? { borderColor: theme.color.inputBorder } : null;
+  return (
+    <RNTextInput placeholderTextColor={theme.color.textMuted} {...props} style={[font, style, edged]} />
+  );
 }

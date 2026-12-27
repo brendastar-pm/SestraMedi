@@ -136,7 +136,7 @@ export default function DocumentScreen() {
         ) : null}
         <Text style={styles.name}>{doc.name}</Text>
 
-        <Text style={styles.heading}>{t('doc.kindTitle')}</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{t('doc.kindTitle')}</Text>
         <KindPicker kind={doc.parsed.kind} onPick={pickKind} />
         {doc.parsed.kind === 'referral' ? (
           <Button
@@ -149,7 +149,7 @@ export default function DocumentScreen() {
 
         {visit ? (
           <>
-            <Text style={styles.heading}>{t('visit.fromReport')}</Text>
+            <Text accessibilityRole="header" style={styles.heading}>{t('visit.fromReport')}</Text>
             <View style={styles.card}>
               <Text style={[styles.text, styles.quote]}>„{visit.quote}“</Text>
               <Text style={[styles.text, styles.label]}>
@@ -166,7 +166,7 @@ export default function DocumentScreen() {
           </>
         ) : null}
 
-        <Text style={styles.heading}>{t('document.read')}</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{t('document.read')}</Text>
         <View style={styles.card}>
           {fields
             .filter(([, v]) => v)
@@ -190,7 +190,7 @@ export default function DocumentScreen() {
 
         {values.length || doc.parsed.conclusion ? (
           <>
-            <Text style={styles.heading}>{t('document.values')}</Text>
+            <Text accessibilityRole="header" style={styles.heading}>{t('document.values')}</Text>
             <View style={styles.card}>
               {taken ? (
                 <Text style={styles.text}>
@@ -221,7 +221,7 @@ export default function DocumentScreen() {
         ) : null}
         {doc.parsed.graphic || !doc.text.trim() ? <Text style={styles.note}>{t('document.graphicNote')}</Text> : null}
 
-        <Text style={styles.heading}>{t('document.question')}</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{t('document.question')}</Text>
         <View style={styles.card}>
           <TextInput
             accessibilityLabel={t('document.question')}
@@ -236,7 +236,7 @@ export default function DocumentScreen() {
           ) : null}
         </View>
 
-        <Text style={styles.heading}>{t('document.fullText')}</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{t('document.fullText')}</Text>
         <View style={styles.card}>
           <Text style={styles.small} selectable>
             {doc.text.trim() || t('document.noText')}

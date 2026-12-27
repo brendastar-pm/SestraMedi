@@ -66,7 +66,7 @@ export function DateField({
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel={t('cancel')} />
+        <Pressable accessibilityRole="button" style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel={t('cancel')} />
         <View style={styles.sheet}>
           <View style={styles.head}>
             <Pressable accessibilityRole="button" accessibilityLabel={t('date.prev')} onPress={() => move(-1)} style={styles.nav}>

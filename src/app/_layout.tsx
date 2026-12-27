@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef } from 'react';
-import { AppState, Pressable, View } from 'react-native';
+import { AppState, Pressable, useWindowDimensions, View } from 'react-native';
 import { AmivaMark, Icon } from '../components/ui/Icon';
 import { Text } from '../components/ui/Text';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -53,9 +53,17 @@ function BackToChat() {
 /** The calm chat header: Mila's initial, her name and role, the Amiva mark. */
 function MilaTitle() {
   const { t } = useI18n();
+  // With big phone letters the bar keeps one line: the name, without the subtitle.
+  const big = useWindowDimensions().fontScale > 1.3;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={`Mila, ${t('chat.assistant')}`}
+    >
       <View
+        importantForAccessibility="no-hide-descendants"
         style={{
           width: 44,
           height: 44,
@@ -69,18 +77,21 @@ function MilaTitle() {
       </View>
       <View>
         <Text style={{ fontSize: 19, fontWeight: '800', color: theme.color.text, lineHeight: 23 }}>Mila</Text>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: theme.color.textMuted, lineHeight: 17 }}>
-          {t('chat.assistant')}
-        </Text>
+        {big ? null : (
+          <Text style={{ fontSize: 14, fontWeight: '600', color: theme.color.textMuted, lineHeight: 17 }}>
+            {t('chat.assistant')}
+          </Text>
+        )}
       </View>
     </View>
   );
 }
 
 function ChatHeaderRight() {
+  const big = useWindowDimensions().fontScale > 1.3;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <AmivaMark size={28} />
+      {big ? null : <AmivaMark size={28} />}
       <MenuButton />
     </View>
   );

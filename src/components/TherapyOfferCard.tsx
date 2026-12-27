@@ -94,7 +94,7 @@ export function TherapyOfferCard({
     .replace('{items}', lang === 'sr' ? itemsSr(items.length) : `${items.length} item${items.length === 1 ? '' : 's'}`);
   return (
     <View style={styles.card}>
-      {label ? <Text style={styles.heading}>{label}</Text> : null}
+      {label ? <Text accessibilityRole="header" style={styles.heading}>{label}</Text> : null}
       <Text style={styles.text}>{read}</Text>
       {doctor ? <Text style={styles.muted}>{t('offer.doctor').replace('{doctor}', doctor)}</Text> : null}
       {items.map((i) => (

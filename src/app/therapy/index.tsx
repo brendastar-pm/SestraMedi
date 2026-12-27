@@ -201,7 +201,7 @@ export default function TherapyScreen() {
             {advice.map((i) => (
               <Row key={i.id} item={i} duplicate={false} />
             ))}
-            {ended.length ? <Text style={styles.heading}>{t('therapy.ended')}</Text> : null}
+            {ended.length ? <Text accessibilityRole="header" style={styles.heading}>{t('therapy.ended')}</Text> : null}
             {ended.map((i) => (
               <Row key={i.id} item={i} duplicate={false} />
             ))}
@@ -209,7 +209,7 @@ export default function TherapyScreen() {
         ) : (
           groupByWeekday(active).map((day, d) => (
             <View key={d} style={styles.day}>
-              <Text style={styles.heading}>
+              <Text accessibilityRole="header" style={styles.heading}>
                 {t(`day.full.${d}` as StringKey)}
                 {d === today ? ` (${t('day.today')})` : ''}
               </Text>
@@ -357,7 +357,8 @@ const styles = StyleSheet.create({
     borderRadius: theme.radii.card,
     backgroundColor: theme.color.surface,
   },
-  ended: { opacity: 0.6 },
+  // Earlier therapy: a quieter card, never faded text (WCAG 1.4.3).
+  ended: { backgroundColor: theme.color.neutralBg },
   icon: {
     width: 40,
     height: 40,

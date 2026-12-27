@@ -262,7 +262,7 @@ function Day({ plan, onChange }: { plan: DayPlan<TherapyItem, Appointment>; onCh
           <View key={p.key} style={styles.group}>
             <View style={styles.groupHead}>
               <Icon name={p.icon} size={20} color={p.color} />
-              <Text style={styles.groupTitle}>{t(`daypart.${p.key}`)}</Text>
+              <Text accessibilityRole="header" style={styles.groupTitle}>{t(`daypart.${p.key}`)}</Text>
             </View>
             {rows.map((e, i) => (
               <Row key={`${e.therapy.id}-${e.time}`} item={e.therapy} time={e.time} first={i === 0} log />
@@ -355,7 +355,7 @@ function Group({ title, items, icon, log }: { title: string; items: TherapyItem[
     <View style={styles.group}>
       <View style={styles.groupHead}>
         <Icon name={icon} size={20} color={theme.color.textMuted} />
-        <Text style={styles.groupTitle}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.groupTitle}>{title}</Text>
       </View>
       {items.map((item, i) => (
         <Row key={item.id} item={item} first={i === 0} log={log} />

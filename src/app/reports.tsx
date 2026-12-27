@@ -177,7 +177,7 @@ export default function ReportsScreen() {
                   : t('reports.noDate')}
               </Text>
               {r.doc.parsed.institution || r.doc.parsed.doctor ? (
-                <Text style={styles.meta} numberOfLines={2}>
+                <Text style={styles.meta} numberOfLines={4}>
                   {[r.doc.parsed.institution, r.doc.parsed.doctor].filter(Boolean).join(' · ')}
                 </Text>
               ) : null}
@@ -206,7 +206,7 @@ export default function ReportsScreen() {
 
       {shown.length ? (
         <>
-          <Text style={styles.heading} onLayout={(e) => (trendY.current = e.nativeEvent.layout.y)}>
+          <Text accessibilityRole="header" style={styles.heading} onLayout={(e) => (trendY.current = e.nativeEvent.layout.y)}>
             {t('reports.trend')}
           </Text>
           {labels.length ? (

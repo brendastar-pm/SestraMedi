@@ -107,7 +107,7 @@ export default function AppointmentScreen() {
           </View>
         </View>
 
-        <Text style={styles.heading}>
+        <Text accessibilityRole="header" style={styles.heading}>
           {t('visit.questions')} ({openCount})
         </Text>
         <Text style={styles.note}>
