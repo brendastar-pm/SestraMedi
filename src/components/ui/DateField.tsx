@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import { theme } from '../../theme';
 import { Icon } from './Icon';
 import { Text } from './Text';
+import { useReduceMotion } from './useReduceMotion';
 
 const MONTHS = {
   sr: ['januar', 'februar', 'mart', 'april', 'maj', 'jun', 'jul', 'avgust', 'septembar', 'oktobar', 'novembar', 'decembar'],
@@ -28,6 +29,7 @@ export function DateField({
   error?: string;
 }) {
   const { t, lang } = useI18n();
+  const reduceMotion = useReduceMotion();
   const [open, setOpen] = useState(false);
   const picked = parseDmy(value);
   const start = picked ?? new Date();
@@ -65,7 +67,7 @@ export function DateField({
       </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => setOpen(false)}>
         <Pressable accessibilityRole="button" style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel={t('cancel')} />
         <View style={styles.sheet}>
           <View style={styles.head}>

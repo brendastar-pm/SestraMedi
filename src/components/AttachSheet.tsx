@@ -6,6 +6,7 @@ import type { UploadSource } from '../features/documents/useDocumentUpload';
 import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
 import { theme } from '../theme';
+import { useReduceMotion } from './ui/useReduceMotion';
 
 const OPTIONS: { source: UploadSource; icon: IconName; label: StringKey; hint?: StringKey }[] = [
   { source: 'camera', icon: 'camera', label: 'attach.camera' },
@@ -24,9 +25,10 @@ export function AttachSheet({
   onPick: (source: UploadSource) => void;
 }) {
   const { t } = useI18n();
+  const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
       <Pressable accessibilityRole="button" style={styles.backdrop} onPress={onClose} accessibilityLabel={t('cancel')} />
       <View style={[styles.sheet, { paddingBottom: insets.bottom + theme.space.md }]}>
         <Text style={styles.title}>{t('attachTitle')}</Text>

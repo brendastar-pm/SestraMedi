@@ -4,6 +4,19 @@ Cilj: **WCAG 2.2 nivo AA**, kako ga preuzima **EN 301 549 (V4.1.1)**, poglavlje 
 aplikacije), i dodatno AAA kriterijumi **1.4.6** (pojačan kontrast), **2.5.5** (veličina cilja),
 **2.2.3 / 2.2.4** (bez vremenskih ograničenja, prekidi) i **3.1.5** (nivo čitanja).
 
+### Propisi EU i SAD
+
+| Propis | Šta traži | Kako ga pokriva ova procena |
+| --- | --- | --- |
+| EU: European Accessibility Act (Direktiva 2019/882), primena od 28.6.2025. | Usklađene norme: EN 301 549 | EN 301 549 poglavlje 11 = WCAG 2.2 AA za mobilne aplikacije |
+| EU: Direktiva 2016/2102 (javni sektor) | EN 301 549 i izjava o pristupačnosti | Isto; nacrt izjave je na kraju ovog dokumenta |
+| SAD: Section 508 (Rehabilitation Act) | WCAG 2.0 AA | WCAG 2.2 AA sadrži sve kriterijume 2.0 AA |
+| SAD: ADA Title II, pravilo DOJ iz 2024. | WCAG 2.1 AA za veb i mobilne aplikacije | WCAG 2.2 AA sadrži sve kriterijume 2.1 AA |
+| SAD: ADA Title III (privatne usluge) | Nema tehničke norme; sudovi i DOJ uzimaju WCAG 2.1/2.2 AA | Isto |
+
+Zbog korisnika (stariji i bolesni) uzeti su i AAA kriterijumi gde je moguće: 1.4.6, 2.5.5, 2.2.3, 2.2.4,
+2.3.3 (bez animacija kad ih telefon isključi), 3.1.5.
+
 Procena: samoprocena, 27.12.2026, grana `feature/pristupacnost`. Android emulator 360 dp (720 × 1520),
 srpski i engleski, veličina slova telefona 100 %, 130 % i 200 %, TalkBack 15.
 
@@ -39,6 +52,8 @@ srpski i engleski, veličina slova telefona 100 %, 130 % i 200 %, TalkBack 15.
 | 15 | 3.3.1 / 3.3.3 Greške | A / AA | Polja za datum i vreme | Ispunjeno: greška je napisana rečima ispod polja, ne samo crvenom ivicom |
 | 16 | 3.3.7 Ponovni unos, 3.2.6 Dosledna pomoć | A | | Ispunjeno: Mila popunjava forme iz razgovora; Mila je uvek na prvom ekranu i u meniju |
 | 17 | 2.5.7 Prevlačenje, 3.3.8 Prijava | AA | | Ispunjeno: nema prevlačenja ni lozinke |
+| 18 | 2.3.3 Animacije iz interakcije | AAA | Donji prozori klize i blede i kad je u telefonu uključeno „Ukloni animacije“ | **Ispravljeno**: tada se pojavljuju bez animacije |
+| 19 | 1.4.12 Razmak teksta | AA | Visina reda je zadata u temi | Android ne dozvoljava korisniku da menja razmak; visine reda rastu sa slovima telefona i na 200 % se tekst nije sekao na 4 proverena ekrana |
 
 ## Šta nije provereno
 
