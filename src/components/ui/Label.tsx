@@ -1,6 +1,6 @@
 import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import type { ReactNode } from 'react';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
@@ -27,7 +27,7 @@ export function Label({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   text: { flexShrink: 1 },
-});
+}));

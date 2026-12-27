@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { UploadSource } from '../features/documents/useDocumentUpload';
 import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
+import { useReduceMotion } from './ui/useReduceMotion';
 
 const OPTIONS: { source: UploadSource; icon: IconName; label: StringKey; hint?: StringKey }[] = [
   { source: 'camera', icon: 'camera', label: 'attach.camera' },
@@ -24,10 +25,11 @@ export function AttachSheet({
   onPick: (source: UploadSource) => void;
 }) {
   const { t } = useI18n();
+  const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('cancel')} />
+    <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={onClose}>
+      <Pressable accessibilityRole="button" style={styles.backdrop} onPress={onClose} accessibilityLabel={t('cancel')} />
       <View style={[styles.sheet, { paddingBottom: insets.bottom + theme.space.md }]}>
         <Text style={styles.title}>{t('attachTitle')}</Text>
         {OPTIONS.map((o) => (
@@ -59,7 +61,7 @@ export function AttachSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: {
     backgroundColor: theme.color.surface,
@@ -91,4 +93,4 @@ const styles = StyleSheet.create({
   hint: { fontSize: theme.font.small, color: theme.color.textMuted },
   cancel: { justifyContent: 'center', backgroundColor: 'transparent' },
   cancelText: { textAlign: 'center', color: theme.color.primary, fontWeight: '600' },
-});
+}));

@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '../components/ui/Text';
 import { Chips } from '../components/Chips';
@@ -21,9 +21,15 @@ import {
   type DayPlan,
 } from '../features/therapy/day';
 import { KIND_ICON_NAME, reasonText } from '../features/therapy/labels';
-import { listTherapy, readTherapyFromNewDocuments, type TherapyItem } from '../features/therapy/store';
+import { listTherapy, readTherapyFromNewDocuments, type TherapyItem, syncPrescribing } from '../features/therapy/store';
+import { GpReminder } from '../components/GpReminder';
+import { DayLog, DoseControls, VisitControls } from '../components/DoseControls';
+import { DateField } from '../components/ui/DateField';
+import { formatDmy, parseDmy } from '../features/forms/datetime';
+import { dayProgress, type DoseLogEntry } from '../features/therapy/adherence';
+import { listDoseLog } from '../features/therapy/doses';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 type Mode = 'day' | 'week';
 
@@ -43,6 +49,7 @@ export default function ScheduleScreen() {
   const [mode, setMode] = useState<Mode>('day');
   const [reminders, setReminders] = useState<boolean | null>(null);
   const [reminderNote, setReminderNote] = useState<string | null>(null);
+  const [log, setLog] = useState<DoseLogEntry[]>([]);
 
   // Opened from a reminder: show that day (adjusted while rendering, not in an effect).
   const [shownParam, setShownParam] = useState(params.date);
@@ -55,19 +62,31 @@ export default function ScheduleScreen() {
     }
   }
 
-  useFocusEffect(
-    useCallback(() => {
-      readTherapyFromNewDocuments(db)
-        .then(() => Promise.all([listTherapy(db), syncReferralAppointments(db).then(() => listAppointments(db))]))
-        .then(([all, appts]) => {
-          setItems(all);
-          setAppointments(appts);
-          return Promise.all([remindersEnabled(db), rescheduleReminders(db, lang)]);
-        })
-        .then(([on]) => setReminders(on))
-        .catch((e) => console.warn('Loading schedule failed', e));
-    }, [db, lang]),
-  );
+  const loadAll = useCallback(() => {
+    readTherapyFromNewDocuments(db)
+      .then(() => syncPrescribing(db))
+      .then(() => Promise.all([listTherapy(db), syncReferralAppointments(db).then(() => listAppointments(db))]))
+      .then(([all, appts]) => {
+        setItems(all);
+        setAppointments(appts);
+        return Promise.all([remindersEnabled(db), rescheduleReminders(db, lang)]);
+      })
+      .then(([on]) => setReminders(on))
+      .catch((e) => console.warn('Loading schedule failed', e));
+  }, [db, lang]);
+  const dayIso = isoDate(date);
+  const loadLog = useCallback(() => {
+    listDoseLog(db, dayIso)
+      .then(setLog)
+      .catch((e) => console.warn('Loading the dose log failed', e));
+  }, [db, dayIso]);
+  useFocusEffect(loadAll);
+  useFocusEffect(loadLog);
+  // After a dose or a visit is marked: the reminders change too (a dose taken is not reminded).
+  const reload = useCallback(() => {
+    loadLog();
+    loadAll();
+  }, [loadLog, loadAll]);
 
   if (!items) return null;
   const today = new Date();
@@ -115,6 +134,18 @@ export default function ScheduleScreen() {
           <Icon name="chevron" />
         </Pressable>
       </View>
+      {isToday ? <GpReminder items={items} /> : null}
+      <DateField
+        label={t('schedule.pickDay')}
+        value={formatDmy(date)}
+        onChange={(v) => {
+          const d = parseDmy(v);
+          if (d) {
+            setDate(d);
+            setMode('day');
+          }
+        }}
+      />
       <View style={styles.modeRow}>
         <Chips
           options={[
@@ -134,7 +165,9 @@ export default function ScheduleScreen() {
       {items.length === 0 && appointments.length === 0 ? <Text style={styles.empty}>{t('schedule.empty')}</Text> : null}
 
       {mode === 'day' ? (
-        <Day plan={dayPlan(items, appointments, date)} />
+        <DayLog.Provider value={{ date: dayIso, log, reload }}>
+          <Day plan={dayPlan(items, appointments, date)} onChange={reload} />
+        </DayLog.Provider>
       ) : (
         weekOf(date).map((d) => {
           const plan = dayPlan(items, appointments, d);
@@ -186,14 +219,15 @@ export default function ScheduleScreen() {
   );
 }
 
-const PARTS: { key: DayPart; icon: IconName; color: string }[] = [
+const PARTS: { key: DayPart; icon: IconName; color: string }[] = themed(() => [
   { key: 'morning', icon: 'sun', color: theme.color.attention },
   { key: 'noon', icon: 'noon', color: theme.color.info },
   { key: 'evening', icon: 'moon', color: theme.color.text },
-];
+]);
 
-function Day({ plan }: { plan: DayPlan<TherapyItem, Appointment> }) {
+function Day({ plan, onChange }: { plan: DayPlan<TherapyItem, Appointment>; onChange: () => void }) {
   const { t } = useI18n();
+  const ctx = useContext(DayLog);
   const empty =
     !plan.timed.length && !plan.appointments.length && !plan.allDay.length && !plan.asNeeded.length && !plan.unknown.length;
   if (empty) return <Text style={styles.muted}>{t('schedule.nothing')}</Text>;
@@ -202,10 +236,24 @@ function Day({ plan }: { plan: DayPlan<TherapyItem, Appointment> }) {
     ...plan.timed.flatMap((e) => ('appointment' in e ? [e.appointment] : [])),
   ];
   const therapy = plan.timed.flatMap((e) => ('therapy' in e ? [e] : []));
+  // The doses of the day: medicines with a time, and those to take some time that day.
+  const doses = [
+    ...therapy.filter((e) => e.therapy.kind === 'medication').map((e) => ({ therapyId: e.therapy.id, planned: e.time })),
+    ...[...plan.allDay, ...plan.unknown].filter((i) => i.kind === 'medication').map((i) => ({ therapyId: i.id, planned: '' })),
+  ];
+  const progress = ctx ? dayProgress(doses, ctx.date, ctx.log) : null;
   return (
     <>
+      {progress && progress.total ? (
+        <Text style={styles.progress} accessibilityLiveRegion="polite">
+          {t('dose.progress').replace('{taken}', String(progress.taken)).replace('{total}', String(progress.total))}
+        </Text>
+      ) : null}
       {appts.map((a) => (
-        <AppointmentCard key={`a${a.id}`} a={a} />
+        <View key={`a${a.id}`} style={styles.visit}>
+          <AppointmentCard a={a} />
+          <VisitControls a={a} onChange={onChange} />
+        </View>
       ))}
       {PARTS.map((p) => {
         const rows = therapy.filter((e) => partOfDay(e.time) === p.key);
@@ -214,28 +262,30 @@ function Day({ plan }: { plan: DayPlan<TherapyItem, Appointment> }) {
           <View key={p.key} style={styles.group}>
             <View style={styles.groupHead}>
               <Icon name={p.icon} size={20} color={p.color} />
-              <Text style={styles.groupTitle}>{t(`daypart.${p.key}`)}</Text>
+              <Text accessibilityRole="header" style={styles.groupTitle}>{t(`daypart.${p.key}`)}</Text>
             </View>
             {rows.map((e, i) => (
-              <Row key={`${e.therapy.id}-${e.time}`} item={e.therapy} time={e.time} first={i === 0} />
+              <Row key={`${e.therapy.id}-${e.time}`} item={e.therapy} time={e.time} first={i === 0} log />
             ))}
           </View>
         );
       })}
-      <Group title={t('schedule.allDay')} items={plan.allDay} icon="clock" />
+      <Group title={t('schedule.allDay')} items={plan.allDay} icon="clock" log />
       <Group title={t('schedule.asNeeded')} items={plan.asNeeded} icon="pill" />
-      <Group title={t('schedule.check')} items={plan.unknown} icon="question" />
+      <Group title={t('schedule.check')} items={plan.unknown} icon="question" log />
     </>
   );
 }
 
 /** One item: icon, name and dose, how to take it; the time on the right; "Fleksibilno" when it can move. */
-function Row({ item, time, first }: { item: TherapyItem; time?: string; first?: boolean }) {
+function Row({ item, time, first, log }: { item: TherapyItem; time?: string; first?: boolean; log?: boolean }) {
   const { t } = useI18n();
+  const name = [item.name, item.dose].filter(Boolean).join(' ');
   return (
+    <View style={[!first && styles.divider, styles.rowBox]}>
     <Pressable
       accessibilityRole="button"
-      style={({ pressed }) => [styles.row, !first && styles.divider, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       onPress={() => open(item)}
     >
       <View style={styles.rowIcon}>
@@ -252,6 +302,8 @@ function Row({ item, time, first }: { item: TherapyItem; time?: string; first?: 
       </View>
       {time ? <Text style={styles.rowTime}>{time}</Text> : null}
     </Pressable>
+      {log && item.kind === 'medication' ? <DoseControls therapyId={item.id} planned={time ?? ''} name={name} /> : null}
+    </View>
   );
 }
 
@@ -297,22 +349,22 @@ function open(item: TherapyItem) {
   router.push({ pathname: '/therapy/[id]', params: { id: String(item.id) } });
 }
 
-function Group({ title, items, icon }: { title: string; items: TherapyItem[]; icon: IconName }) {
+function Group({ title, items, icon, log }: { title: string; items: TherapyItem[]; icon: IconName; log?: boolean }) {
   if (!items.length) return null;
   return (
     <View style={styles.group}>
       <View style={styles.groupHead}>
         <Icon name={icon} size={20} color={theme.color.textMuted} />
-        <Text style={styles.groupTitle}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.groupTitle}>{title}</Text>
       </View>
       {items.map((item, i) => (
-        <Row key={item.id} item={item} first={i === 0} />
+        <Row key={item.id} item={item} first={i === 0} log={log} />
       ))}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.gap, paddingBottom: theme.space.xl * 2 },
   top: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
   titleBox: { flex: 1 },
@@ -336,8 +388,11 @@ const styles = StyleSheet.create({
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, paddingTop: 8, paddingBottom: 2 },
   groupTitle: { fontSize: 16, fontWeight: '800', color: theme.color.text },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.space.gap, paddingVertical: 10, minHeight: theme.touch },
-  divider: { borderTopWidth: 1, borderTopColor: theme.color.divider },
+  divider: { borderTopWidth: theme.stroke, borderTopColor: theme.color.divider },
   pressed: { opacity: 0.7 },
+  rowBox: { paddingBottom: 6 },
+  progress: { ...theme.type.strong, color: theme.color.text },
+  visit: { gap: 4 },
   rowIcon: {
     width: 40,
     height: 40,
@@ -361,4 +416,4 @@ const styles = StyleSheet.create({
   weekDay: { gap: theme.space.sm, marginTop: theme.space.sm },
   weekHeader: { minHeight: theme.touchMin, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   weekDayTitle: { ...theme.type.strong, color: theme.color.text },
-});
+}));

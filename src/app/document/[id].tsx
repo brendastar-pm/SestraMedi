@@ -3,7 +3,7 @@ import { Label } from '../../components/ui/Label';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../components/ui/Text';
 import { KindPicker } from '../../components/KindPicker';
 import { Badge } from '../../components/ui/Badge';
@@ -22,7 +22,10 @@ import {
 import { getDocumentNote, setDocumentNote } from '../../features/questions/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
+import { KeyboardSafe } from '../../components/KeyboardSafe';
+import { VaultImage } from '../../components/VaultImage';
+import { keepPlainWhileAway, plainUri } from '../../features/privacy/vault';
 
 /** One document: preview, what was read from it, the full text, and delete. */
 export default function DocumentScreen() {
@@ -114,139 +117,144 @@ export default function DocumentScreen() {
       router.push({ pathname: '/viewer/[id]', params: { id: String(doc.id) } });
       return;
     }
-    const file = new File(doc.filePath);
-    if (await file.canPreview({ mimeType: doc.mimeType }))
+    // The phone's app gets a decrypted copy, kept until Amiva is opened again.
+    const file = new File(await plainUri(doc.filePath));
+    if (await file.canPreview({ mimeType: doc.mimeType })) {
+      keepPlainWhileAway();
       await file.preview({ title: doc.name, mimeType: doc.mimeType });
+    }
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <Stack.Screen options={{ title: t('document.title') }} />
-      {doc.previewPath ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={t('document.open')} onPress={openOriginal}>
-          <Image source={{ uri: doc.previewPath }} style={styles.preview} resizeMode="contain" />
-        </Pressable>
-      ) : null}
-      <Text style={styles.name}>{doc.name}</Text>
+    <KeyboardSafe>
+      <ScrollView contentContainerStyle={styles.page}>
+        <Stack.Screen options={{ title: t('document.title') }} />
+        {doc.previewPath ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('document.open')} onPress={openOriginal}>
+            <VaultImage uri={doc.previewPath} style={styles.preview} resizeMode="contain" />
+          </Pressable>
+        ) : null}
+        <Text style={styles.name}>{doc.name}</Text>
 
-      <Text style={styles.heading}>{t('doc.kindTitle')}</Text>
-      <KindPicker kind={doc.parsed.kind} onPick={pickKind} />
-      {doc.parsed.kind === 'referral' ? (
-        <Button
-          label={t('doc.referralCheck')}
-          icon="edit"
-          variant="secondary"
-          onPress={() => router.push({ pathname: '/referral/edit', params: { docId: String(doc.id) } })}
-        />
-      ) : null}
+        <Text accessibilityRole="header" style={styles.heading}>{t('doc.kindTitle')}</Text>
+        <KindPicker kind={doc.parsed.kind} onPick={pickKind} />
+        {doc.parsed.kind === 'referral' ? (
+          <Button
+            label={t('doc.referralCheck')}
+            icon="edit"
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/referral/edit', params: { docId: String(doc.id) } })}
+          />
+        ) : null}
 
-      {visit ? (
-        <>
-          <Text style={styles.heading}>{t('visit.fromReport')}</Text>
-          <View style={styles.card}>
-            <Text style={[styles.text, styles.quote]}>„{visit.quote}“</Text>
-            <Text style={[styles.text, styles.label]}>
-              {visit.date}.{visit.time ? ` ${t('appt.at')} ${visit.time}` : ''}
-            </Text>
-            {visit.approx ? <Badge label={t('visit.approx')} tone="attention" icon="clock" /> : null}
-            <Text style={styles.note}>{visit.approx ? t('visit.approxHint') : t('visit.quoteNote')}</Text>
-            {visitSaved ? (
-              <Badge label={t('visit.added')} tone="success" icon="check" />
-            ) : (
-              <Button label={t('visit.add')} icon="today" compact onPress={addVisit} />
-            )}
-          </View>
-        </>
-      ) : null}
-
-      <Text style={styles.heading}>{t('document.read')}</Text>
-      <View style={styles.card}>
-        {fields
-          .filter(([, v]) => v)
-          .map(([k, v]) => (
-            <Text key={k} style={styles.text}>
-              <Text style={styles.label}>{t(k)}: </Text>
-              {v}
-            </Text>
-          ))}
-        {doc.parsed.medicines.length ? (
+        {visit ? (
           <>
-            <Text style={[styles.text, styles.label]}>{t('field.medicines')}:</Text>
-            {doc.parsed.medicines.map((m) => (
-              <Text key={m.name} style={styles.text}>
-                • {formatMedicine(m)}
+            <Text accessibilityRole="header" style={styles.heading}>{t('visit.fromReport')}</Text>
+            <View style={styles.card}>
+              <Text style={[styles.text, styles.quote]}>„{visit.quote}“</Text>
+              <Text style={[styles.text, styles.label]}>
+                {visit.date}.{visit.time ? ` ${t('appt.at')} ${visit.time}` : ''}
               </Text>
-            ))}
+              {visit.approx ? <Badge label={t('visit.approx')} tone="attention" icon="clock" /> : null}
+              <Text style={styles.note}>{visit.approx ? t('visit.approxHint') : t('visit.quoteNote')}</Text>
+              {visitSaved ? (
+                <Badge label={t('visit.added')} tone="success" icon="check" />
+              ) : (
+                <Button label={t('visit.add')} icon="today" compact onPress={addVisit} />
+              )}
+            </View>
           </>
         ) : null}
-      </View>
 
-      {values.length || doc.parsed.conclusion ? (
-        <>
-          <Text style={styles.heading}>{t('document.values')}</Text>
-          <View style={styles.card}>
-            {taken ? (
-              <Text style={styles.text}>
-                <Text style={styles.label}>{t('field.date')}: </Text>
-                {taken.date}. ({t(taken.source === 'taken' ? 'reports.taken' : 'reports.issued')})
-              </Text>
-            ) : null}
-            {values.map((v) => (
-              <Text key={v.label} style={[styles.text, v.flag ? styles.flagged : null]}>
-                • {formatResultValue(v, t('reports.ref'))}
-                {v.flag ? `  — ${t('reports.flagged').toLowerCase()}` : ''}
+        <Text accessibilityRole="header" style={styles.heading}>{t('document.read')}</Text>
+        <View style={styles.card}>
+          {fields
+            .filter(([, v]) => v)
+            .map(([k, v]) => (
+              <Text key={k} style={styles.text}>
+                <Text style={styles.label}>{t(k)}: </Text>
+                {v}
               </Text>
             ))}
-            {doc.parsed.conclusion ? (
-              <Text style={styles.text}>
-                <Text style={styles.label}>{t('document.conclusion')}: </Text>„{doc.parsed.conclusion}“
-              </Text>
-            ) : null}
-            {isResult(doc.parsed.kind) && doc.parsed.doctor ? (
-              <Text style={styles.text}>
-                <Text style={styles.label}>{t('reports.readBy')}: </Text>
-                {doc.parsed.doctor}
-              </Text>
-            ) : null}
-            <Text style={styles.note}>{t('document.valuesNote')}</Text>
-          </View>
-        </>
-      ) : null}
-      {doc.parsed.graphic || !doc.text.trim() ? <Text style={styles.note}>{t('document.graphicNote')}</Text> : null}
+          {doc.parsed.medicines.length ? (
+            <>
+              <Text style={[styles.text, styles.label]}>{t('field.medicines')}:</Text>
+              {doc.parsed.medicines.map((m) => (
+                <Text key={m.name} style={styles.text}>
+                  • {formatMedicine(m)}
+                </Text>
+              ))}
+            </>
+          ) : null}
+        </View>
 
-      <Text style={styles.heading}>{t('document.question')}</Text>
-      <View style={styles.card}>
-        <TextInput
-          accessibilityLabel={t('document.question')}
-          placeholder={t('document.questionHint')}
-          value={question}
-          onChangeText={setQuestion}
-          multiline
-          style={styles.input}
-        />
-        {savedQuestion && question.trim() === savedQuestion ? (
-          <Label icon="check" style={styles.note}>{t('document.questionSaved')}</Label>
+        {values.length || doc.parsed.conclusion ? (
+          <>
+            <Text accessibilityRole="header" style={styles.heading}>{t('document.values')}</Text>
+            <View style={styles.card}>
+              {taken ? (
+                <Text style={styles.text}>
+                  <Text style={styles.label}>{t('field.date')}: </Text>
+                  {taken.date}. ({t(taken.source === 'taken' ? 'reports.taken' : 'reports.issued')})
+                </Text>
+              ) : null}
+              {values.map((v) => (
+                <Text key={v.label} style={[styles.text, v.flag ? styles.flagged : null]}>
+                  • {formatResultValue(v, t('reports.ref'))}
+                  {v.flag ? `  — ${t('reports.flagged').toLowerCase()}` : ''}
+                </Text>
+              ))}
+              {doc.parsed.conclusion ? (
+                <Text style={styles.text}>
+                  <Text style={styles.label}>{t('document.conclusion')}: </Text>„{doc.parsed.conclusion}“
+                </Text>
+              ) : null}
+              {isResult(doc.parsed.kind) && doc.parsed.doctor ? (
+                <Text style={styles.text}>
+                  <Text style={styles.label}>{t('reports.readBy')}: </Text>
+                  {doc.parsed.doctor}
+                </Text>
+              ) : null}
+              <Text style={styles.note}>{t('document.valuesNote')}</Text>
+            </View>
+          </>
         ) : null}
-      </View>
+        {doc.parsed.graphic || !doc.text.trim() ? <Text style={styles.note}>{t('document.graphicNote')}</Text> : null}
 
-      <Text style={styles.heading}>{t('document.fullText')}</Text>
-      <View style={styles.card}>
-        <Text style={styles.small} selectable>
-          {doc.text.trim() || t('document.noText')}
-        </Text>
-      </View>
+        <Text accessibilityRole="header" style={styles.heading}>{t('document.question')}</Text>
+        <View style={styles.card}>
+          <TextInput
+            accessibilityLabel={t('document.question')}
+            placeholder={t('document.questionHint')}
+            value={question}
+            onChangeText={setQuestion}
+            multiline
+            style={styles.input}
+          />
+          {savedQuestion && question.trim() === savedQuestion ? (
+            <Label icon="check" style={styles.note}>{t('document.questionSaved')}</Label>
+          ) : null}
+        </View>
 
-      <Pressable accessibilityRole="button" style={styles.button} onPress={openOriginal}>
-        <Text style={styles.buttonText}>{t('document.open')}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" style={[styles.button, styles.danger]} onPress={confirmDelete}>
-        <Text style={[styles.buttonText, styles.dangerText]}>{t('document.delete')}</Text>
-      </Pressable>
-    </ScrollView>
+        <Text accessibilityRole="header" style={styles.heading}>{t('document.fullText')}</Text>
+        <View style={styles.card}>
+          <Text style={styles.small} selectable>
+            {doc.text.trim() || t('document.noText')}
+          </Text>
+        </View>
+
+        <Pressable accessibilityRole="button" style={styles.button} onPress={openOriginal}>
+          <Text style={styles.buttonText}>{t('document.open')}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" style={[styles.button, styles.danger]} onPress={confirmDelete}>
+          <Text style={[styles.buttonText, styles.dangerText]}>{t('document.delete')}</Text>
+        </Pressable>
+      </ScrollView>
+    </KeyboardSafe>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.sm },
   preview: { width: '100%', height: 320, borderRadius: theme.radius, backgroundColor: theme.color.surface },
   name: { fontSize: theme.font.small, color: theme.color.textMuted },
@@ -265,7 +273,7 @@ const styles = StyleSheet.create({
   note: { fontSize: theme.font.small, color: theme.color.textMuted, lineHeight: 24 },
   input: {
     minHeight: theme.touch * 2,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     borderRadius: 12,
     padding: theme.space.sm,
@@ -285,4 +293,4 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
   danger: { borderColor: theme.color.danger },
   dangerText: { color: theme.color.danger },
-});
+}));

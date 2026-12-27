@@ -18,6 +18,8 @@ export function useDictation(onText: (text: string) => void) {
   const [elapsed, setElapsed] = useState(0);
   const [progress, setProgress] = useState(0);
   const startedAt = useRef(0);
+  // A second tap while the microphone is still starting must not start it twice.
+  const starting = useRef(false);
 
   useEffect(() => {
     if (state !== 'recording') return;
@@ -26,6 +28,16 @@ export function useDictation(onText: (text: string) => void) {
   }, [state]);
 
   async function start() {
+    if (starting.current) return;
+    starting.current = true;
+    try {
+      await begin();
+    } finally {
+      starting.current = false;
+    }
+  }
+
+  async function begin() {
     const perm = await requestRecordingPermissionsAsync();
     if (!perm.granted) {
       Alert.alert(t('mic.deniedTitle'), t('mic.denied'), [

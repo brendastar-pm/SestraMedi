@@ -3,9 +3,9 @@
     "name": "Amiva",
     "slug": "amiva",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.sestramedi.app"
@@ -46,6 +46,12 @@
         "expo-audio",
         {
           "microphonePermission": "Amiva koristi mikrofon samo dok sami snimate: poruku u razgovoru, uput ili odgovor lekara. Govor se pretvara u tekst na telefonu i snimak ostaje na telefonu."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Amiva upisuje Vaše preglede u kalendar koji izaberete, samo kad to uključite."
         }
       ],
       [

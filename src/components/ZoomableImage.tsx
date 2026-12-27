@@ -8,6 +8,7 @@ import {
   type PanResponderInstance,
 } from 'react-native';
 import { DOUBLE_TAP_SCALE, clampOffset, distance, pinchScale, type Point } from '../features/documents/zoom';
+import { usePlainUri } from './usePlainUri';
 
 const DOUBLE_TAP_MS = 300;
 
@@ -122,6 +123,8 @@ class PinchController {
  */
 export function ZoomableImage({ uri, accessibilityLabel }: { uri: string; accessibilityLabel?: string }) {
   const [zoom] = useState(() => new PinchController());
+  // The page is stored encrypted: show its decrypted copy.
+  const plain = usePlainUri(uri);
 
   // A new page starts unzoomed.
   useEffect(() => zoom.reset(), [uri, zoom]);
@@ -134,7 +137,7 @@ export function ZoomableImage({ uri, accessibilityLabel }: { uri: string; access
     >
       <Animated.Image
         accessibilityLabel={accessibilityLabel}
-        source={{ uri }}
+        source={plain ? { uri: plain } : undefined}
         resizeMode="contain"
         style={[
           styles.image,

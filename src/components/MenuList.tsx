@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 import { Icon, type IconName } from './ui/Icon';
 import { Text } from './ui/Text';
 
@@ -43,7 +43,7 @@ export function MenuList({ items, fromModal }: { items: MenuItem[]; fromModal?: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: {
     backgroundColor: theme.color.surface,
     borderRadius: theme.radii.card,
@@ -64,4 +64,4 @@ const styles = StyleSheet.create({
   texts: { flex: 1, minWidth: 0 },
   title: { ...theme.type.strong, color: theme.color.text },
   desc: { fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
-});
+}));

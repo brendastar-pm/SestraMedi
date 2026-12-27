@@ -16,7 +16,7 @@ import {
 } from '../features/questions/whisper';
 import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 function minutes(seconds: number): string {
   return String(Math.max(1, Math.round(seconds / 60)));
@@ -145,7 +145,7 @@ export function AnswerTranscript({ q, onChange }: { q: Question; onChange: () =>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: { gap: theme.space.sm },
   label: { fontSize: theme.font.small, fontWeight: '700', color: theme.color.attentionText },
   text: { fontSize: theme.font.body, color: theme.color.text },
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   fill: { height: 10, backgroundColor: theme.color.primary },
   input: {
     minHeight: 140,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     borderRadius: 12,
     padding: theme.space.sm,
@@ -178,4 +178,4 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: theme.color.primary },
   self: { alignSelf: 'flex-start' },
   primaryText: { color: theme.color.onPrimary },
-});
+}));

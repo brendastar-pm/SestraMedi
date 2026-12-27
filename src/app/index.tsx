@@ -1,6 +1,21 @@
-import { router, type Href } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { calendarChanged } from '../features/calendar/sync';
+import { useEffect, useRef, useState } from 'react';
+import { readKept, useKept, writeKept } from '../components/useKept';
+import { AccessibilityInfo, ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardSafe } from '../components/KeyboardSafe';
+import { ActionCard, type ActionRequest } from '../components/ActionCard';
+import { TherapyOfferCard } from '../components/TherapyOfferCard';
+import type { TherapyOffer } from '../features/therapy/offer';
+import { parseCommand } from '../features/actions/parse';
+import { actionById, type ActionId } from '../features/actions/registry';
+import type { ActionUi } from '../features/actions/run';
+import type { MilaData } from '../features/nurse/answer';
+import { DoseReminderCard } from '../components/DoseReminderCard';
+import type { DoseData } from '../features/therapy/notify';
+import { loadMilaData } from '../features/nurse/data';
+import { gpReminderText, pendingPrescriptions } from '../components/GpReminder';
+import { listTherapy, syncPrescribing } from '../features/therapy/store';
 import { KindPicker } from '../components/KindPicker';
 import { useDictation } from '../components/useDictation';
 import { Icon } from '../components/ui/Icon';
@@ -15,7 +30,6 @@ import { useSQLiteContext } from 'expo-sqlite';
 import {
   findAuthorSpecialty,
   findNextVisit,
-  parseAppointmentMessage,
   specialtyByKey,
   type AppointmentDraft,
 } from '../features/appointments/parse';
@@ -24,7 +38,10 @@ import { linkPages, PAGE_ROUTE } from '../features/nurse/links';
 import { respond } from '../features/nurse/respond';
 import { classify } from '../features/nurse/safety';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
+import { useDisplay } from '../features/display/DisplayProvider';
+import { speak, stopSpeaking, useScreenReader, useSpeaking } from '../features/speech/speak';
+import { VaultImage } from '../components/VaultImage';
 
 interface Message {
   id: string;
@@ -47,21 +64,105 @@ interface Message {
   kindOf?: { docId: number; kind: DocKind };
   /** Places in the app this message is about: where the label appears in the text, it becomes a link. */
   links?: { label: string; href: Href }[];
+  /** A medicine reminder opened from its notification. */
+  dose?: DoseData;
+  /** A change Mila will make after the user says yes. */
+  action?: { request: ActionRequest; data: MilaData; text: string };
+  /** Nothing fitted: the closest actions, to pick from. */
+  suggest?: ActionId[];
+  /** Medicines read from a document, waiting for the user's yes. */
+  offer?: TherapyOffer;
 }
 
 
 /** Main screen: a chat with the nurse. Reminders will arrive here as cards (phase 2). */
 export default function ChatScreen() {
   const db = useSQLiteContext();
-  const { t, lang } = useI18n();
+  const { t, lang, setLang } = useI18n();
+  const display = useDisplay();
+  const ui: ActionUi = {
+    navigate: (to) => router.push(to as unknown as Href),
+    openAttach: () => setSheetOpen(true),
+    setLang,
+    lang,
+    display: {
+      textStep: display.textStep,
+      look: display.look,
+      readAloud: display.readAloud,
+      setTextStep: display.setTextStep,
+      setLook: display.setLook,
+      setReadAloud: display.setReadAloud,
+    },
+  };
+  // A card waiting for a field the user is typing now ("Koje je pitanje?").
+  const [awaiting, setAwaiting] = useKept<{ messageId: string; text: string; needsText: boolean } | null>('chat.awaiting', null);
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState('');
   const listRef = useRef<FlatList<Message>>(null);
+  // Drawn again (a new look or text size): open at the latest message, once the list has its rows.
+  useEffect(() => {
+    const timers = [150, 500, 1000].map((ms) => setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), ms));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
+  // While typing, the latest messages stay in view right above the composer.
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => {
+      setKeyboardOpen(true);
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const [sheetOpen, setSheetOpen] = useState(false);
   const { upload, busy, progress } = useDocumentUpload();
   // TODO(phase 1): load and save messages in the encrypted database.
-  const [messages, setMessages] = useState<Message[]>([{ id: 'greeting', author: 'nurse', body: t('nurseGreeting') }]);
+  const [messages, setMessages] = useKept<Message[]>('chat.messages', [{ id: 'greeting', author: 'nurse', body: t('nurseGreeting') }]);
+  const screenReader = useScreenReader();
+  const speaking = useSpeaking();
+  // Mila's answer is read out by TalkBack without moving focus away from the message box (WCAG 4.1.3).
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (!last || last.id === readKept('chat.announced', 'greeting') || last.author !== 'nurse') return;
+    writeKept('chat.announced', last.id);
+    const text = last.body || (last.offer ? t('offer.waiting') : last.action ? t('act.checkCard') : '');
+    if (!text) return;
+    // "Čitaj Miline odgovore naglas" reads it with the phone's voice; with TalkBack on, TalkBack does.
+    if (display.readAloud && !screenReader && last.id !== 'greeting') speak(last.id, text, lang, display.readRate);
+    else AccessibilityInfo.announceForAccessibility(text);
+  }, [messages, t, display.readAloud, display.readRate, screenReader, lang]);
+
+  // Opened from a medicine reminder: the reminder comes into the chat, once per reminder.
+  const params = useLocalSearchParams<{ reminder?: string }>();
+  const [shownReminder, setShownReminder] = useKept<string | undefined>('chat.reminder', undefined);
+  if (params.reminder && params.reminder !== shownReminder) {
+    setShownReminder(params.reminder);
+    const [date, time, ids] = params.reminder.split('|');
+    const dose: DoseData = { kind: 'therapy', date, time, itemIds: (ids ?? '').split(',').filter(Boolean).map(Number) };
+    const id = `r${params.reminder}`;
+    setMessages((m) => (m.some((x) => x.id === id) ? m : [...m, { id, author: 'nurse', body: '', dose }]));
+  }
+
+  // A specialist's medicine still waiting for the GP: Mila reminds once, when the chat opens.
+  useEffect(() => {
+    syncPrescribing(db)
+      .then(() => listTherapy(db))
+      .then((items) => {
+        if (!pendingPrescriptions(items).length) return;
+        const body = `${gpReminderText(items, lang)} ${t('therapy.chatBook')}`;
+        setMessages((m) => (m.some((x) => x.id === 'gp') ? m : [...m, { id: 'gp', author: 'nurse', body }]));
+      })
+      .catch((e) => console.warn('GP reminder failed', e));
+    // Once per opening of the chat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db]);
   const dictation = useDictation((text) => setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text)));
+
+  const lastActionId = [...messages].reverse().find((m) => m.action)?.id;
 
   async function send() {
     const text = draft.trim();
@@ -70,17 +171,41 @@ export default function ChatScreen() {
     const now = Date.now();
     setMessages((m) => [...m, { id: `u${now}`, author: 'user', body: text }]);
     // An emergency or a medical question is always answered first by the scope guard.
-    const draftAppt = classify(text) === 'allowed' ? parseAppointmentMessage(text, new Date()) : undefined;
-    if (draftAppt) {
-      setMessages((m) => [
-        ...m,
-        { id: `n${now}`, author: 'nurse', body: t('appt.chatAsk'), appointment: { draft: draftAppt, state: 'ask' } },
-      ]);
-      return;
+    const allowed = classify(text) === 'allowed';
+    const data = await loadMilaData(db, lang);
+    if (allowed) {
+      // An answer to the card's question: read again together with what was asked first.
+      const wait = awaiting;
+      const joined = wait ? (wait.needsText ? `${wait.text}: ${text}` : `${wait.text} ${text}`) : null;
+      let parsed = parseCommand(joined ?? text, data, lang, new Date());
+      let source = joined ?? text;
+      if (joined && parsed.kind !== 'action') {
+        parsed = parseCommand(text, data, lang, new Date());
+        source = text;
+      }
+      setAwaiting(null);
+      if (parsed.kind === 'action') {
+        const request: ActionRequest = { id: parsed.id, params: parsed.params, missing: parsed.missing, choices: parsed.choices };
+        const id = `a${now}`;
+        setMessages((m) => [
+          ...m.map((x) => (wait && x.id === wait.messageId ? { ...x, action: undefined, body: t('act.cancelled') } : x)),
+          { id, author: 'nurse', body: '', action: { request, data, text: source } },
+        ]);
+        if (parsed.missing.length && !parsed.choices)
+          setAwaiting({ messageId: id, text: source, needsText: parsed.missing.includes('text') });
+        return;
+      }
+      if (parsed.kind === 'suggest') {
+        setMessages((m) => [...m, { id: `n${now}`, author: 'nurse', body: t('act.suggest'), suggest: parsed.ids }]);
+        return;
+      }
     }
     // TODO(phase 2): contacts come from the patient's profile.
-    const reply = await respond(text, { lang, contacts: [], fallback: t('aiNotConnected') });
-    setMessages((m) => [...m, { id: `n${now}`, author: 'nurse', body: reply }]);
+    const reply = respond(text, { lang, contacts: [], data });
+    setMessages((m) => [
+      ...m,
+      { id: `n${now}`, author: 'nurse', body: reply.body, links: reply.links.map((l) => ({ label: l.label, href: l.href as Href })) },
+    ]);
   }
 
   function setApptState(id: string, state: 'saved' | 'declined', savedId?: number) {
@@ -115,7 +240,7 @@ export default function ChatScreen() {
       );
     }
     const linked = pieces.some((p) => p.href);
-    return (
+    const text = (
       <Text style={[styles.bubbleText, linked ? styles.linkedText : null]}>
         {pieces.map((p, i) =>
           p.href ? (
@@ -133,6 +258,22 @@ export default function ChatScreen() {
           ),
         )}
       </Text>
+    );
+    if (item.author !== 'nurse' || !item.body) return text;
+    const reading = speaking === item.id;
+    return (
+      <>
+        {text}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={reading ? t('chat.readStop') : t('chat.read')}
+          onPress={() => (reading ? stopSpeaking() : speak(item.id, item.body, lang, display.readRate))}
+          style={({ pressed }) => [styles.readButton, pressed && styles.readPressed]}
+        >
+          <Icon name={reading ? 'stop' : 'speaker'} size={22} color={theme.color.primary} />
+          <Text style={styles.readText}>{reading ? t('chat.readStop') : t('chat.read')}</Text>
+        </Pressable>
+      </>
     );
   }
 
@@ -156,14 +297,13 @@ export default function ChatScreen() {
     await upload(source, showDocument);
   }
 
-  function showDocument(doc: StoredDocument, therapyCount: number) {
+  function showDocument(doc: StoredDocument, offer: TherapyOffer | null) {
     const now = `${Date.now()}-${doc.id}`;
     const summary = documentSummary(doc.parsed, {
       lang,
       name: doc.name,
       textFound: doc.text.trim().length > 0,
       unsupported: !isReadable(doc.mimeType, doc.name),
-      therapyCount,
     });
     setMessages((m) => [
       ...m,
@@ -178,6 +318,8 @@ export default function ChatScreen() {
         ],
       },
     ]);
+    // What was read goes nowhere before the user checks it.
+    if (offer) setMessages((m) => [...m, { id: `o${now}`, author: 'nurse', body: '', offer }]);
     // A report often ends with the next visit ("Kontrola za 3 meseca"): offer it, never save it unasked.
     const visit = doc.parsed.kind !== 'referral' ? findNextVisit(doc.text, doc.parsed.date, new Date()) : undefined;
     if (visit) {
@@ -202,7 +344,7 @@ export default function ChatScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardSafe>
       <FlatList
         ref={listRef}
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
@@ -220,7 +362,7 @@ export default function ChatScreen() {
                 style={bubbleStyle}
                 onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(id) } })}
               >
-                {preview ? <Image source={{ uri: preview }} style={styles.thumb} resizeMode="cover" /> : null}
+                {preview ? <VaultImage uri={preview} style={styles.thumb} resizeMode="cover" /> : null}
                 <Text style={styles.bubbleText}>{item.body}</Text>
               </Pressable>
             );
@@ -246,6 +388,7 @@ export default function ChatScreen() {
                           sourceId ?? null,
                         );
                         setApptState(item.id, 'saved', saved);
+                        calendarChanged(db, lang);
                       }}
                     >
                       <Text style={[styles.cardButtonText, { color: theme.color.onPrimary }]}>{t('appt.chatYes')}</Text>
@@ -300,6 +443,60 @@ export default function ChatScreen() {
               </View>
             );
           }
+          if (item.offer) {
+            return (
+              <View style={[bubbleStyle, styles.card, styles.wide]}>
+                <TherapyOfferCard offer={item.offer} />
+              </View>
+            );
+          }
+          if (item.action) {
+            const { request, data } = item.action;
+            return (
+              <View style={[bubbleStyle, styles.card, styles.wide]}>
+                <ActionCard
+                  keepKey={item.id}
+                  active={item.id === lastActionId}
+                  request={request}
+                  data={data}
+                  ui={ui}
+                  onAnswered={() => setAwaiting((w) => (w?.messageId === item.id ? null : w))}
+                />
+              </View>
+            );
+          }
+          if (item.suggest) {
+            return (
+              <View style={[bubbleStyle, styles.card]}>
+                {renderBody(item)}
+                <View style={styles.cardRow}>
+                  {item.suggest.map((id) => {
+                    const a = actionById(id);
+                    // The first example, without the quotes, goes into the composer to edit and send.
+                    const example = a.example[lang].match(/[„“"]([^“”"]+)[“”"]/)?.[1] ?? '';
+                    return (
+                      <Pressable
+                        key={id}
+                        accessibilityRole="button"
+                        accessibilityHint={t('act.suggestHint')}
+                        style={styles.cardButton}
+                        onPress={() => setDraft(example)}
+                      >
+                        <Text style={styles.cardButtonText}>{a.title[lang]}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          }
+          if (item.dose) {
+            return (
+              <View style={[bubbleStyle, styles.card]}>
+                <DoseReminderCard dose={item.dose} />
+              </View>
+            );
+          }
           if (item.kindOf) {
             const { docId, kind } = item.kindOf;
             return (
@@ -350,7 +547,7 @@ export default function ChatScreen() {
           </Text>
         </View>
       ) : null}
-      <View style={[styles.composer, { paddingBottom: insets.bottom + theme.space.sm }]}>
+      <View style={[styles.composer, { paddingBottom: (keyboardOpen ? 0 : insets.bottom) + theme.space.sm }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('attach')}
@@ -380,14 +577,17 @@ export default function ChatScreen() {
             accessibilityLabel={dictation.state === 'recording' ? t('mic.stop') : t('voice')}
             accessibilityState={{ busy: dictation.state === 'download' || dictation.state === 'transcribe' }}
             disabled={dictation.state === 'download' || dictation.state === 'transcribe'}
-            onPress={dictation.toggle}
+            onPress={() => {
+              stopSpeaking();
+              dictation.toggle();
+            }}
             style={[styles.mic, dictation.state === 'recording' && styles.micOn]}
           >
             <Icon name={dictation.state === 'recording' ? 'stop' : 'mic'} size={26} color={theme.color.onPrimary} />
           </Pressable>
         )}
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   );
 }
 
@@ -396,7 +596,7 @@ function mmss(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   quote: { fontStyle: 'italic' },
   underline: { textDecorationLine: 'underline' },
@@ -410,7 +610,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space.md,
     paddingVertical: 10,
     backgroundColor: theme.color.surface,
-    borderTopWidth: 1,
+    borderTopWidth: theme.stroke,
     borderTopColor: theme.color.border,
   },
   dictationText: { flex: 1, fontSize: 16, fontWeight: '700', color: theme.color.text },
@@ -420,14 +620,37 @@ const styles = StyleSheet.create({
   nurse: {
     alignSelf: 'flex-start',
     backgroundColor: theme.color.nurseBubble,
+    borderWidth: theme.look === 'standard' ? 0 : theme.stroke,
+    borderColor: theme.color.border,
     borderRadius: 20,
     borderBottomLeftRadius: 6,
   },
-  user: { alignSelf: 'flex-end', backgroundColor: theme.color.userBubble, borderRadius: 20, borderBottomRightRadius: 6 },
+  user: {
+    alignSelf: 'flex-end',
+    backgroundColor: theme.color.userBubble,
+    borderRadius: 20,
+    borderBottomRightRadius: 6,
+    borderWidth: theme.look === 'contrast' ? theme.stroke : 0,
+    borderColor: theme.color.border,
+  },
+  readButton: {
+    minHeight: theme.touchMin,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+    marginLeft: -8,
+    paddingHorizontal: 8,
+    borderRadius: theme.radii.chip,
+  },
+  readPressed: { backgroundColor: theme.color.tabActiveBg },
+  readText: { ...theme.type.small, fontWeight: '800', color: theme.color.primary },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
   thumb: { width: 200, height: 150, borderRadius: theme.radii.thumb, marginBottom: theme.space.sm },
   bubbleText: { ...theme.type.body, color: theme.color.text },
   card: { gap: theme.space.gap, maxWidth: '92%' },
+  wide: { width: '92%' },
   bold: { fontWeight: '800' },
   cardRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm },
   cardButton: {
@@ -449,7 +672,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space.gap,
     paddingTop: 10,
     backgroundColor: theme.color.surface,
-    borderTopWidth: 1,
+    borderTopWidth: theme.stroke,
     borderTopColor: theme.color.border,
   },
   input: {
@@ -459,7 +682,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     paddingHorizontal: theme.space.md,
     borderRadius: 24,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     backgroundColor: theme.color.background,
     color: theme.color.text,
@@ -481,4 +704,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primary: { backgroundColor: theme.color.primary, borderColor: theme.color.primary },
-});
+}));

@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Text } from './ui/Text';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 /** A row of large, tappable choices. Scrolls sideways when it does not fit. */
 export function Chips<T extends string>({
@@ -41,14 +41,14 @@ export function Chips<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { gap: theme.space.sm, paddingVertical: theme.space.xs },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm, paddingVertical: theme.space.xs },
   chip: {
     minHeight: 40,
     paddingHorizontal: theme.space.md,
     borderRadius: 20,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     backgroundColor: theme.color.surface,
     justifyContent: 'center',
@@ -56,4 +56,4 @@ const styles = StyleSheet.create({
   on: { backgroundColor: theme.color.text, borderColor: theme.color.text },
   text: { fontSize: 15, color: theme.color.text, fontWeight: '700' },
   onText: { color: theme.color.onPrimary },
-});
+}));

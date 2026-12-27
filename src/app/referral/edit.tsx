@@ -13,7 +13,7 @@ import {
   normalizeDate,
   parseReferral,
   parseReferralDictation,
-  SPECIALTIES,
+  SPECIALTY_CHOICES,
   specialtyByKey,
   specialtyForSr,
 } from '../../features/appointments/parse';
@@ -21,7 +21,8 @@ import { addReferral, getReferralFields, listReferrals, saveReferralFields } fro
 import { getDocument } from '../../features/documents/store';
 import { formatDmy, parseDmy } from '../../features/forms/datetime';
 import { useI18n } from '../../i18n/I18nProvider';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
+import { KeyboardSafe } from '../../components/KeyboardSafe';
 
 interface Form {
   specialty: string | null;
@@ -133,73 +134,75 @@ export default function ReferralEdit() {
 
   const busy = dictation.state === 'download' || dictation.state === 'transcribe';
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: docId ? t('referral.edit') : t('referral.add') }} />
-      <Text style={styles.note}>{t('referral.formNote')}</Text>
+    <KeyboardSafe>
+      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: docId ? t('referral.edit') : t('referral.add') }} />
+        <Text style={styles.note}>{t('referral.formNote')}</Text>
 
-      <View style={styles.card}>
-        <Text style={styles.muted}>{t('referral.voiceHint')}</Text>
-        {dictation.state === 'recording' ? (
-          <View style={styles.row}>
-            <Icon name="record" size={20} color={theme.color.danger} />
-            <Text style={styles.strong}>
-              {Math.floor(dictation.elapsed)} s · {t('mic.recording')}
+        <View style={styles.card}>
+          <Text style={styles.muted}>{t('referral.voiceHint')}</Text>
+          {dictation.state === 'recording' ? (
+            <View style={styles.row}>
+              <Icon name="record" size={20} color={theme.color.danger} />
+              <Text style={styles.strong}>
+                {Math.floor(dictation.elapsed)} s · {t('mic.recording')}
+              </Text>
+            </View>
+          ) : busy ? (
+            <View style={styles.row}>
+              <ActivityIndicator color={theme.color.primary} />
+              <Text style={styles.strong}>
+                {dictation.state === 'download'
+                  ? `${t('mic.downloading')} ${Math.round(dictation.progress * 100)}%`
+                  : t('mic.working')}
+              </Text>
+            </View>
+          ) : null}
+          <Button
+            label={dictation.state === 'recording' ? t('mic.stop') : t('referral.voiceButton')}
+            icon={dictation.state === 'recording' ? 'stop' : 'mic'}
+            variant={dictation.state === 'recording' ? 'danger' : 'secondary'}
+            disabled={busy}
+            onPress={dictation.toggle}
+          />
+          {heard ? (
+            <Text style={styles.muted}>
+              {t('referral.heard')}: „{heard}“
             </Text>
-          </View>
-        ) : busy ? (
-          <View style={styles.row}>
-            <ActivityIndicator color={theme.color.primary} />
-            <Text style={styles.strong}>
-              {dictation.state === 'download'
-                ? `${t('mic.downloading')} ${Math.round(dictation.progress * 100)}%`
-                : t('mic.working')}
-            </Text>
-          </View>
-        ) : null}
-        <Button
-          label={dictation.state === 'recording' ? t('mic.stop') : t('referral.voiceButton')}
-          icon={dictation.state === 'recording' ? 'stop' : 'mic'}
-          variant={dictation.state === 'recording' ? 'danger' : 'secondary'}
-          disabled={busy}
-          onPress={dictation.toggle}
+          ) : null}
+        </View>
+
+        <Text style={styles.label}>{t('referral.fSpecialty')}</Text>
+        <Chips
+          wrap
+          selected={[form.specialty ?? '']}
+          options={SPECIALTY_CHOICES.map((s) => ({ value: s.key, label: lang === 'sr' ? s.sr : s.en }))}
+          onToggle={(v) => setForm({ ...form, specialty: v === form.specialty ? null : v })}
         />
-        {heard ? (
-          <Text style={styles.muted}>
-            {t('referral.heard')}: „{heard}“
-          </Text>
-        ) : null}
-      </View>
-
-      <Text style={styles.label}>{t('referral.fSpecialty')}</Text>
-      <Chips
-        wrap
-        selected={[form.specialty ?? '']}
-        options={SPECIALTIES.map((s) => ({ value: s.key, label: lang === 'sr' ? s.sr : s.en }))}
-        onToggle={(v) => setForm({ ...form, specialty: v === form.specialty ? null : v })}
-      />
-      {text('doctor', t('referral.fDoctor'), 'dr …')}
-      <DateField
-        label={t('referral.fIssued')}
-        value={form.issuedOn}
-        onChange={(issuedOn) => setForm({ ...form, issuedOn })}
-        error={errors.issuedOn ? t('appt.badDate') : undefined}
-      />
-      <DateField
-        label={t('referral.fValid')}
-        value={form.validUntil}
-        onChange={(validUntil) => setForm({ ...form, validUntil })}
-        hint={t('referral.fValidHint')}
-        error={errors.validUntil ? t('appt.badDate') : undefined}
-      />
-      {text('institution', t('referral.fInstitution'), 'KBC …, Dom zdravlja …')}
-      {text('note', t('referral.fNote'))}
-      <Button label={t('referral.save')} onPress={save} disabled={busy || dictation.state === 'recording'} />
-      <Button label={t('cancel')} variant="secondary" onPress={() => router.back()} />
-    </ScrollView>
+        {text('doctor', t('referral.fDoctor'), 'dr …')}
+        <DateField
+          label={t('referral.fIssued')}
+          value={form.issuedOn}
+          onChange={(issuedOn) => setForm({ ...form, issuedOn })}
+          error={errors.issuedOn ? t('appt.badDate') : undefined}
+        />
+        <DateField
+          label={t('referral.fValid')}
+          value={form.validUntil}
+          onChange={(validUntil) => setForm({ ...form, validUntil })}
+          hint={t('referral.fValidHint')}
+          error={errors.validUntil ? t('appt.badDate') : undefined}
+        />
+        {text('institution', t('referral.fInstitution'), 'KBC …, Dom zdravlja …')}
+        {text('note', t('referral.fNote'))}
+        <Button label={t('referral.save')} onPress={save} disabled={busy || dictation.state === 'recording'} />
+        <Button label={t('cancel')} variant="secondary" onPress={() => router.back()} />
+      </ScrollView>
+    </KeyboardSafe>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.gap, paddingBottom: theme.space.xl * 2 },
   note: { fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
   card: { backgroundColor: theme.color.surface, borderRadius: theme.radii.card, padding: theme.space.md, gap: theme.space.gap },
@@ -212,10 +215,10 @@ const styles = StyleSheet.create({
     minHeight: theme.touch,
     paddingHorizontal: theme.space.md,
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     backgroundColor: theme.color.surface,
     fontSize: 18,
     color: theme.color.text,
   },
-});
+}));

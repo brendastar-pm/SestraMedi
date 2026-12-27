@@ -5,11 +5,13 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import PdfThumbnail from 'react-native-pdf-thumbnail';
 import { deleteRecordingsWhere } from '../questions/recordings';
 import { parseDocument, type DocKind, type ParsedDocument } from './parse';
+import { writeSealed } from '../privacy/vault';
 
 /**
  * Documents live only in the app's private storage (not backed up, not visible to other apps)
  * and their text is read on the device with ML Kit. Nothing here talks to the network.
- * TODO(phase 1): encrypt the files with the database key, as the database already is.
+ * The files are encrypted (privacy/vault.ts): only the cache holds a plain copy, and only while
+ * a file is read or shown.
  */
 
 export interface PickedFile {
@@ -80,49 +82,68 @@ export function isReadable(mimeType: string | null | undefined, name: string): b
   );
 }
 
-/** Reads the text of an image, or of the first pages of a PDF, on the device. */
-async function readText(
-  file: File,
-  pdf: boolean,
-  folder: Directory,
-): Promise<{ text: string; preview: string | null }> {
-  if (!pdf) {
-    const result = await recognizeText(file.uri);
-    return { text: result.text, preview: file.uri };
-  }
+/**
+ * Reads the text of an image, or of the first pages of a PDF, on the device. Works on the plain
+ * copy in the cache; page images are left in `work` to be encrypted.
+ */
+async function readText(file: File, pdf: boolean, work: Directory): Promise<string> {
+  if (!pdf) return (await recognizeText(file.uri)).text;
   const pages = await PdfThumbnail.generateAllPages(file.uri, { quality: 90 });
   const texts: string[] = [];
-  let preview: string | null = null;
   for (const [i, page] of pages.entries()) {
-    // Keep the page images next to the PDF, so they are deleted with it.
-    const kept = new File(folder, `page-${i + 1}.jpg`);
+    const kept = new File(work, `page-${i + 1}.jpg`);
     await new File(page.uri).move(kept);
-    if (i === 0) preview = kept.uri;
     if (i < MAX_PDF_PAGES) texts.push((await recognizeText(kept.uri)).text);
   }
-  return { text: texts.join('\n\n'), preview };
+  return texts.join('\n\n');
+}
+
+function deleteQuietly(x: File | Directory): void {
+  try {
+    if (x.exists) x.delete();
+  } catch (e) {
+    console.warn('Deleting a temporary file failed', e);
+  }
 }
 
 /** Copies a picked file into private storage, reads it and saves a row in `documents`. */
 export async function addDocument(db: SQLiteDatabase, picked: PickedFile): Promise<StoredDocument> {
   const pdf = isPdf(picked.mimeType, picked.name);
-  const folder = new Directory(documentsDir(), Crypto.randomUUID());
-  folder.create();
-  const stored = new File(folder, `original.${extensionOf(picked)}`);
-  await new File(picked.uri).copy(stored);
+  const id = Crypto.randomUUID();
+  // Read in the cache, then keep only encrypted copies.
+  const work = new Directory(Paths.cache, 'incoming', id);
+  work.create({ intermediates: true });
+  const name = `original.${extensionOf(picked)}`;
+  const input = new File(work, name);
+  const picker = new File(picked.uri);
+  await picker.copy(input);
+  if (picked.uri.startsWith(Paths.cache.uri)) deleteQuietly(picker);
 
   let text = '';
   const readable = isReadable(picked.mimeType, picked.name);
   const plain = isPlainText(picked.mimeType, picked.name);
-  let preview: string | null = readable && !pdf && !plain ? stored.uri : null;
   if (plain) {
-    text = await stored.text();
+    text = await input.text();
   } else if (readable) {
     try {
-      ({ text, preview } = await readText(stored, pdf, folder));
+      text = await readText(input, pdf, work);
     } catch (e) {
       console.warn('OCR failed', e);
     }
+  }
+  const folder = new Directory(documentsDir(), id);
+  folder.create();
+  const stored = new File(folder, name);
+  let preview: string | null = readable && !pdf && !plain ? stored.uri : null;
+  try {
+    for (const f of work.list()) {
+      if (!(f instanceof File)) continue;
+      const out = new File(folder, f.name);
+      await writeSealed(out, await f.bytes());
+      if (f.name === 'page-1.jpg') preview = out.uri;
+    }
+  } finally {
+    deleteQuietly(work);
   }
   const parsed = parseDocument(text);
   const mimeType = picked.mimeType ?? (pdf ? 'application/pdf' : readable ? 'image/jpeg' : 'application/octet-stream');
@@ -190,7 +211,7 @@ export async function setDocumentKind(db: SQLiteDatabase, id: number, kind: DocK
 export async function addTextDocument(db: SQLiteDatabase, name: string, text: string, kind: DocKind): Promise<StoredDocument> {
   const tmp = new File(Paths.cache, `${Crypto.randomUUID()}.txt`);
   tmp.create();
-  tmp.write(text);
+  await tmp.write(text);
   try {
     const doc = await addDocument(db, { uri: tmp.uri, name, mimeType: 'text/plain' });
     await setDocumentKind(db, doc.id, kind);
@@ -228,6 +249,7 @@ export async function deleteDocument(db: SQLiteDatabase, doc: StoredDocument): P
     doc.id,
   );
   // Its therapy items go too: they would have no origin left.
+  await db.runAsync('DELETE FROM dose_log WHERE therapy_id IN (SELECT id FROM therapy_items WHERE document_id = ?)', doc.id);
   await db.runAsync('DELETE FROM therapy_items WHERE document_id = ?', doc.id);
   await db.runAsync("DELETE FROM questions WHERE source_type = 'document' AND source_id = ?", doc.id);
   await db.runAsync("DELETE FROM appointments WHERE source_type = 'document' AND source_id = ?", doc.id);

@@ -45,6 +45,14 @@ export const SPECIALTIES: Specialty[] = [
   { key: 'surgery', sr: 'hirurg', en: 'surgeon', re: /hirur|surgeo/ },
   { key: 'internal', sr: 'internista', en: 'internist', re: /internist|interne medicine/ },
   { key: 'radiology', sr: 'radiolog', en: 'radiologist', re: /radiolo/ },
+  // Last when reading text, so a specialist named on the same paper wins; first in every list (GP_FIRST).
+  { key: 'gp', sr: 'lekar opšte prakse', en: 'general practitioner', re: /opste prakse|opšte prakse|porodicn\w* lekar|general practi/ },
+];
+
+/** For choosing in a form: the general practitioner (izabrani lekar) first, then the specialists. */
+export const SPECIALTY_CHOICES: Specialty[] = [
+  ...SPECIALTIES.filter((s) => s.key === 'gp'),
+  ...SPECIALTIES.filter((s) => s.key !== 'gp'),
 ];
 
 /** "za kardiologa": the Serbian form after "za". */
@@ -52,6 +60,7 @@ export function specialtyForSr(key: string | undefined): string {
   const s = specialtyByKey(key);
   if (!s) return '';
   if (s.key === 'ent') return 'ORL';
+  if (s.key === 'gp') return 'lekara opšte prakse';
   if (s.sr.endsWith('a')) return s.sr.slice(0, -1) + 'u';
   if (s.sr.endsWith('ar')) return s.sr.slice(0, -2) + 'ra';
   return s.sr + 'a';

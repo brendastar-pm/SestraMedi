@@ -1,7 +1,8 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { writeSealed } from '../privacy/vault';
 
-/** Recorded answers live only in the app's private folder; never uploaded, never transcribed. */
+/** Recorded answers live only in the app's private folder, encrypted; never uploaded. */
 function recordingsDir(): Directory {
   const dir = new Directory(Paths.document, 'recordings');
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
@@ -12,11 +13,12 @@ function recordingsDir(): Directory {
  * Moves the recorder's temporary file into the private folder. Returns the path relative to the
  * app's documents folder: the absolute folder can change when the app is updated (iOS).
  */
-export function keepRecording(uri: string, questionId: number): string {
+export async function keepRecording(uri: string, questionId: number): Promise<string> {
   const src = new File(uri);
   const ext = uri.match(/\.([a-z0-9]{2,4})$/i)?.[1] ?? 'm4a';
   const name = `q${questionId}-${Date.now()}.${ext}`;
-  src.move(new File(recordingsDir(), name));
+  await writeSealed(new File(recordingsDir(), name), await src.bytes());
+  src.delete();
   return `recordings/${name}`;
 }
 

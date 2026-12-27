@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { deleteAllDocumentFiles } from '../features/documents/store';
 import { deleteAllRecordings } from '../features/questions/recordings';
+import { deleteFileKey, purgePlain } from '../features/privacy/vault';
 
 export const DB_NAME = 'sestramedi.db';
 const KEY_NAME = 'sestramedi.db.key';
@@ -143,6 +144,41 @@ const MIGRATIONS: string[] = [
    );
    ALTER TABLE appointments ADD COLUMN approx INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE appointments ADD COLUMN quote TEXT;`,
+  // 11: a specialist's medicine waits for the general practitioner to prescribe it.
+  `ALTER TABLE therapy_items ADD COLUMN prescribed_status TEXT;
+   ALTER TABLE therapy_items ADD COLUMN prescribed_on TEXT;
+   ALTER TABLE therapy_items ADD COLUMN prescribing_checked INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE therapy_items ADD COLUMN recommended_by TEXT;`,
+  // 12: doses the user marked taken or not, and whether a visit happened.
+  `CREATE TABLE IF NOT EXISTS dose_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     therapy_id INTEGER NOT NULL,
+     date TEXT NOT NULL,
+     planned TEXT NOT NULL DEFAULT '',
+     status TEXT NOT NULL CHECK (status IN ('taken','skipped')),
+     taken_at TEXT,
+     noted_at TEXT NOT NULL DEFAULT (datetime('now')),
+     UNIQUE (therapy_id, date, planned)
+   );
+   ALTER TABLE appointments ADD COLUMN visit_status TEXT;
+   ALTER TABLE appointments ADD COLUMN visit_status_at TEXT;`,
+  // 13: the phone's calendar (opt-in): which appointments go there, and the event made for each.
+  `ALTER TABLE appointments ADD COLUMN calendar_wanted INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE appointments ADD COLUMN calendar_event_id TEXT;
+   ALTER TABLE appointments ADD COLUMN calendar_key TEXT;`,
+  // 14: what Mila did on request (with undo), and why a medicine left the list.
+  `CREATE TABLE IF NOT EXISTS action_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     action TEXT NOT NULL,
+     params_json TEXT NOT NULL,
+     summary TEXT NOT NULL,
+     status TEXT NOT NULL CHECK (status IN ('done','undone','pending','cancelled','failed')),
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     undone_at TEXT
+   );
+   ALTER TABLE therapy_items ADD COLUMN stopped_on TEXT;
+   ALTER TABLE therapy_items ADD COLUMN stop_reason TEXT;
+   ALTER TABLE therapy_items ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
@@ -179,9 +215,12 @@ export async function initDatabase(db: SQLiteDatabase): Promise<void> {
 /** GDPR art. 17: erase everything this app stores on the device. */
 export async function deleteAllData(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(
-    'DELETE FROM messages; DELETE FROM consents; DELETE FROM questions; DELETE FROM appointments; DELETE FROM referral_edits; DELETE FROM referral_fields; DELETE FROM therapy_items; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
+    'DELETE FROM messages; DELETE FROM consents; DELETE FROM questions; DELETE FROM appointments; DELETE FROM referral_edits; DELETE FROM referral_fields; DELETE FROM therapy_items; DELETE FROM dose_log; DELETE FROM action_log; DELETE FROM documents; DELETE FROM disclosure_log; DELETE FROM settings;',
   );
   deleteAllDocumentFiles();
   deleteAllRecordings();
+  purgePlain();
+  // Without the key no copy of a file could ever be read again; a new one is made when needed.
+  await deleteFileKey();
   // TODO(phase 4): also delete cloud backup copies.
 }

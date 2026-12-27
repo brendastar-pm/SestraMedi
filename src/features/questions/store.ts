@@ -4,7 +4,7 @@ import { deleteRecordingsWhere, keepRecording, removeRecording } from './recordi
 import { listAppointments, listReferrals } from '../appointments/store';
 import { listDocuments } from '../documents/store';
 import { findTakenDate, isResult, resultValues } from '../reports/labs';
-import { listTherapy } from '../therapy/store';
+import { listTherapy, syncPrescribing } from '../therapy/store';
 import { proposeQuestions, type Topic } from './auto';
 
 /** A question for the doctor, kept in the encrypted database. */
@@ -98,6 +98,7 @@ async function referralFacts(db: SQLiteDatabase) {
 }
 
 export async function syncProposedQuestions(db: SQLiteDatabase): Promise<void> {
+  await syncPrescribing(db);
   const therapy = await listTherapy(db);
   const docs = await listDocuments(db);
   const proposed = proposeQuestions(
@@ -219,7 +220,7 @@ export async function saveRecording(db: SQLiteDatabase, id: number, uri: string,
     'SELECT audio_path FROM questions WHERE id = ?',
     id,
   );
-  const path = keepRecording(uri, id);
+  const path = await keepRecording(uri, id);
   await db.runAsync(
     `UPDATE questions SET audio_path = ?, audio_seconds = ?, answered = 1, transcript = NULL, transcript_at = NULL,
        answered_at = COALESCE(answered_at, datetime('now')) WHERE id = ?`,
@@ -270,8 +271,8 @@ export async function addQuestion(
     specialty?: string | null;
     appointmentId?: number | null;
   },
-): Promise<void> {
-  await db.runAsync(
+): Promise<number> {
+  const res = await db.runAsync(
     `INSERT INTO questions (auto_key, text_sr, text_en, topic, source_type, source_id, specialty, appointment_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     opts.autoKey ?? null,
@@ -283,6 +284,7 @@ export async function addQuestion(
     opts.specialty ?? null,
     opts.appointmentId ?? null,
   );
+  return res.lastInsertRowId;
 }
 
 export async function answerQuestion(db: SQLiteDatabase, id: number, answer: string | null): Promise<void> {
@@ -305,6 +307,11 @@ export async function deleteQuestion(db: SQLiteDatabase, id: number): Promise<vo
     'UPDATE questions SET deleted = 1, audio_path = NULL, audio_seconds = NULL, transcript = NULL WHERE id = ?',
     id,
   );
+}
+
+/** Undo of deleteQuestion (the recording, if any, is gone). */
+export async function restoreQuestion(db: SQLiteDatabase, id: number): Promise<void> {
+  await db.runAsync('UPDATE questions SET deleted = 0 WHERE id = ?', id);
 }
 
 /** The question written on a document page ("Pitanje za lekara"). */

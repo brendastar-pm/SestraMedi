@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 /** Separate purposes, each with its own explicit consent (GDPR art. 7 and 9). */
-export const PURPOSES = ['health_data', 'ai_cloud', 'cloud_backup', 'analytics'] as const;
+export const PURPOSES = ['health_data', 'ai_cloud', 'cloud_backup', 'analytics', 'calendar_sync'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 export type Consents = Record<Purpose, boolean>;
@@ -12,6 +12,7 @@ export const DEFAULT_CONSENTS: Consents = {
   ai_cloud: false,
   cloud_backup: false,
   analytics: false,
+  calendar_sync: false,
 };
 
 export async function loadConsents(db: SQLiteDatabase): Promise<Consents> {

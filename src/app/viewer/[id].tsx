@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ZoomableImage } from '../../components/ZoomableImage';
 import { documentPages, getDocument } from '../../features/documents/store';
 import { useI18n } from '../../i18n/I18nProvider';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 
 /** The original document, page by page, with pinch-to-zoom. */
 export default function ViewerScreen() {
@@ -64,7 +64,7 @@ export default function ViewerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { flex: 1, backgroundColor: '#1A1A1A' },
   flex: { flex: 1 },
   footer: { padding: theme.space.sm, gap: theme.space.sm, backgroundColor: theme.color.surface },
@@ -81,4 +81,4 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.35 },
   navText: { fontSize: 32, color: theme.color.onPrimary, lineHeight: 36 },
   pageText: { fontSize: theme.font.body, color: theme.color.text },
-});
+}));

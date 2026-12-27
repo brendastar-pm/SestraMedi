@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet } from 'react-native';
 import { MenuList, type MenuItem } from '../components/MenuList';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 const ITEMS: MenuItem[] = [
   { label: 'section.schedule', desc: 'menu.desc.schedule', href: '/schedule', icon: 'today' },
@@ -21,6 +21,6 @@ export default function MenuScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md },
-});
+}));

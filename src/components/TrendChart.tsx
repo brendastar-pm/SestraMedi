@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from './ui/Text';
 import type { Series } from '../features/reports/labs';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 const HEIGHT = 220;
 const PAD_TOP = 34;
@@ -107,7 +107,7 @@ export function TrendChart({ series, rangeLabel }: { series: Series; rangeLabel?
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: {
     height: HEIGHT + 20,
     backgroundColor: theme.color.surface,
@@ -128,4 +128,4 @@ const styles = StyleSheet.create({
   value: { textAlign: 'center', fontSize: theme.font.small - 1, color: theme.color.text, fontWeight: '700' },
   date: { position: 'absolute', width: 100, textAlign: 'center', fontSize: 13, color: theme.color.textMuted },
   note: { fontSize: theme.font.small, color: theme.color.textMuted, marginTop: theme.space.xs },
-});
+}));

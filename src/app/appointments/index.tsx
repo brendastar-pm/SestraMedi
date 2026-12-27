@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { calendarChanged } from '../../features/calendar/sync';
 import { ScreenTitle } from '../../components/ui/ScreenTitle';
 import { Label } from '../../components/ui/Label';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -25,7 +26,7 @@ import { openMaps } from '../../components/openMaps';
 import { questionsForVisit } from '../../features/questions/auto';
 import { listQuestions, syncProposedQuestions, type Question } from '../../features/questions/store';
 import { useI18n } from '../../i18n/I18nProvider';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 
 function todayIso(): string {
   const d = new Date();
@@ -150,6 +151,7 @@ export default function AppointmentsScreen() {
                   style: 'destructive',
                   onPress: async () => {
                     await deleteAppointment(db, a.id);
+                    calendarChanged(db, lang);
                     reload();
                   },
                 },
@@ -215,14 +217,14 @@ export default function AppointmentsScreen() {
       <AttachSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} onPick={addFromPaper} />
       <Text style={styles.note}>{t('appt.chatHint')}</Text>
 
-      <Text style={styles.heading}>{t('appt.upcoming')}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('appt.upcoming')}</Text>
       {upcoming.length ? (
         upcoming.map((a) => renderAppointment(a, false))
       ) : (
         <Text style={styles.empty}>{t('appt.none')}</Text>
       )}
 
-      <Text style={styles.heading}>{t('referral.title')}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('referral.title')}</Text>
       {referrals.length === 0 ? <Text style={styles.empty}>{t('referral.none')}</Text> : null}
       {referrals.map((r) => {
         const spec = lang === 'sr' ? specialtyForSr(r.info.specialty) || null : specialtyName(r.info.specialty);
@@ -282,7 +284,7 @@ export default function AppointmentsScreen() {
 
       {past.length ? (
         <>
-          <Text style={styles.heading}>{t('appt.past')}</Text>
+          <Text accessibilityRole="header" style={styles.heading}>{t('appt.past')}</Text>
           {past.map((a) => renderAppointment(a, true))}
         </>
       ) : null}
@@ -290,7 +292,7 @@ export default function AppointmentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.sm, paddingBottom: theme.space.lg * 2 },
   note: { fontSize: theme.font.small, color: theme.color.textMuted },
   heading: { fontSize: theme.font.title, fontWeight: '700', color: theme.color.text, marginTop: theme.space.md },
@@ -321,7 +323,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm },
   input: {
     minHeight: theme.touch,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     borderRadius: 12,
     paddingHorizontal: theme.space.sm,
@@ -348,4 +350,4 @@ const styles = StyleSheet.create({
   smallText: { fontSize: theme.font.small, color: theme.color.primary, fontWeight: '600' },
   primary: { backgroundColor: theme.color.primary },
   primaryText: { color: theme.color.onPrimary },
-});
+}));

@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { ScreenTitle } from '../components/ui/ScreenTitle';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Badge } from '../components/ui/Badge';
 import { Icon } from '../components/ui/Icon';
 import { Text } from '../components/ui/Text';
@@ -20,7 +20,8 @@ import {
 } from '../features/reports/labs';
 import { latestMetrics } from '../features/reports/metrics';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
+import { VaultImage } from '../components/VaultImage';
 
 interface Row extends ResultEntry {
   doc: StoredDocument;
@@ -159,7 +160,7 @@ export default function ReportsScreen() {
               style={styles.thumb}
             >
               {r.doc.previewPath ? (
-                <Image source={{ uri: r.doc.previewPath }} style={styles.thumbImage} resizeMode="cover" />
+                <VaultImage uri={r.doc.previewPath} style={styles.thumbImage} resizeMode="cover" />
               ) : (
                 <Icon name="doc" />
               )}
@@ -176,7 +177,7 @@ export default function ReportsScreen() {
                   : t('reports.noDate')}
               </Text>
               {r.doc.parsed.institution || r.doc.parsed.doctor ? (
-                <Text style={styles.meta} numberOfLines={2}>
+                <Text style={styles.meta} numberOfLines={4}>
                   {[r.doc.parsed.institution, r.doc.parsed.doctor].filter(Boolean).join(' · ')}
                 </Text>
               ) : null}
@@ -205,7 +206,7 @@ export default function ReportsScreen() {
 
       {shown.length ? (
         <>
-          <Text style={styles.heading} onLayout={(e) => (trendY.current = e.nativeEvent.layout.y)}>
+          <Text accessibilityRole="header" style={styles.heading} onLayout={(e) => (trendY.current = e.nativeEvent.layout.y)}>
             {t('reports.trend')}
           </Text>
           {labels.length ? (
@@ -272,7 +273,7 @@ function Trend({ series }: { series: ReturnType<typeof seriesFor> }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.sm, paddingBottom: theme.space.lg * 2 },
   note: { fontSize: theme.font.small, color: theme.color.textMuted },
   empty: { fontSize: theme.font.body, color: theme.color.text, marginTop: theme.space.md },
@@ -291,7 +292,7 @@ const styles = StyleSheet.create({
   thumbImage: { width: 64, height: 80 },
   headText: { flex: 1, minHeight: theme.touchMin, gap: 2 },
   kind: { ...theme.type.strong, color: theme.color.text },
-  valueRow: { borderTopWidth: 1, borderTopColor: theme.color.divider, paddingVertical: 10, gap: 4 },
+  valueRow: { borderTopWidth: theme.stroke, borderTopColor: theme.color.divider, paddingVertical: 10, gap: 4 },
   firstValue: {},
   valueLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.space.sm, flexWrap: 'wrap' },
   valueLabel: { flex: 1, ...theme.type.strong, color: theme.color.text },
@@ -309,7 +310,7 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: theme.touch,
     paddingVertical: 8,
-    borderTopWidth: 1,
+    borderTopWidth: theme.stroke,
     borderTopColor: theme.color.divider,
   },
   trPressed: { backgroundColor: theme.color.tabActiveBg },
@@ -345,4 +346,4 @@ const styles = StyleSheet.create({
   flagCell: { justifyContent: 'center' },
   pointDate: { fontSize: 15, color: theme.color.textMuted, width: 104 },
   pointValue: { flex: 1, fontSize: 16, fontWeight: '700', color: theme.color.text },
-});
+}));

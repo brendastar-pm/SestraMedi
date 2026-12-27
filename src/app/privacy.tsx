@@ -15,7 +15,7 @@ import {
 } from '../features/privacy/consent';
 import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 /** GDPR privacy center: consents (art. 7, 9), access, export, retention, log, erasure. */
 export default function PrivacyScreen() {
@@ -55,7 +55,7 @@ export default function PrivacyScreen() {
     <ScrollView contentContainerStyle={styles.page}>
       <Text style={styles.intro}>{t('privacy.intro')}</Text>
 
-      <Text style={styles.heading}>{t('privacy.consents')}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('privacy.consents')}</Text>
       {PURPOSES.map((p) => (
         <View key={p} style={styles.row}>
           <Text style={styles.label}>{t(`consent.${p}` as StringKey)}</Text>
@@ -67,13 +67,13 @@ export default function PrivacyScreen() {
         </View>
       ))}
 
-      <Text style={styles.heading}>{t('privacy.myData')}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('privacy.myData')}</Text>
       {actions.map((a) => (
         <Pressable key={a} style={styles.row} accessibilityRole="button" onPress={() => Alert.alert(t('comingSoon'))}>
           <Text style={styles.label}>{t(a)}</Text>
         </Pressable>
       ))}
-      <Text style={styles.heading}>{t('privacy.model')}</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{t('privacy.model')}</Text>
       <Text style={styles.intro}>
         {hasModel ? t('privacy.modelOn').replace('{mb}', String(MODEL_MB)) : t('privacy.modelOff')}
       </Text>
@@ -98,7 +98,7 @@ export default function PrivacyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.sm },
   intro: { fontSize: theme.font.body, color: theme.color.text, lineHeight: 28 },
   heading: { fontSize: theme.font.title, fontWeight: '600', color: theme.color.text, marginTop: theme.space.lg },
@@ -114,5 +114,5 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.surface,
   },
   label: { flex: 1, fontSize: theme.font.body, color: theme.color.text },
-  danger: { borderWidth: 1, borderColor: theme.color.danger },
-});
+  danger: { borderWidth: theme.stroke, borderColor: theme.color.danger },
+}));

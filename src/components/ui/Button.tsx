@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
@@ -52,7 +52,7 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   base: { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 22 },
   full: { minHeight: theme.touch, borderRadius: theme.radii.button, alignSelf: 'stretch' },
   compact: { minHeight: 52, borderRadius: 26, alignSelf: 'flex-start' },
@@ -65,4 +65,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
   label: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
   underline: { textDecorationLine: 'underline' },
-});
+}));

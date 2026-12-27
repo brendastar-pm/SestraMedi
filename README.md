@@ -6,7 +6,7 @@ Android i iOS, srpski (latinica) i engleski. Jedan pacijent, jedan korisnik, jed
 
 ## Pravila proizvoda
 
-- **Lokalno prvo.** Dokumenti i zdravstveni podaci se čuvaju šifrovano na telefonu i ne napuštaju ga bez izričite saglasnosti.
+- **Lokalno prvo.** Dokumenti i zdravstveni podaci ostaju na telefonu i ne napuštaju ga bez izričite saglasnosti. Baza je šifrovana (SQLCipher), a fajlovi dokumenata i snimaka AES-256-GCM ključem iz Keystore/Keychain.
 - **Cloud je korisnikov.** Opciona šifrovana kopija ide u korisnikov iCloud ili Google Drive, nikad na naš server.
 - **Hibridni AI.** Tekst se čita na telefonu; u cloud model ide samo tekst bez imena, JMBG i LBO broja, uz saglasnost.
 - **Nije medicinsko sredstvo.** Bez medicinskog mišljenja, tumačenja simptoma i promene terapije; tada upućuje na lekara i nudi logistiku (zakazivanje, ime lekara, ustanova).
