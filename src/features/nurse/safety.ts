@@ -43,9 +43,11 @@ const MEDICAL_OPINION = [
   /da li (da|mogu da) (prestanem|povecam|smanjim|preskocim|promenim|uzmem jos)/, /dijagnoz/, /simptom/,
   /da li (je|su|mi je|mi su) .*\b(normal\w*|dobar|dobr[aio]|los[aei]?|visok\w*|nizak|nisk\w*|u granicama|u redu|povisen\w*|snizen\w*)\b/,
   /da li (je|su|mi je|mi su) .*\b(normal\w*|dobar|dobr[aio]|los[aei]?|visok\w*|nizak|nisk\w*|u granicama|u redu|povisen\w*|snizen\w*)\b/,
+  // Stopping a medicine on one's own: the doctor decides (a doctor having stopped it is allowed).
+  /\b(prestacu|prestajem|prestala bih|prestao bih|hocu da prestanem|zelim da prestanem|necu vise( da)? (pijem|piti|uzimam))\b/,
   /\bboli me\b/, /\bbol(ovi)? u\b/, /da li imam\b/, /da li je ovaj nalaz (dobar|los)/, /koliko je ozbiljn/,
   // English
-  /what'?s wrong with me/, /is (it|this) (dangerous|serious|normal|bad)/, /is my .* (normal|ok|okay|high|low|good|bad)\b/, /should i (stop|increase|reduce|skip|change)/,
+  /what'?s wrong with me/, /is (it|this) (dangerous|serious|normal|bad)/, /is my .* (normal|ok|okay|high|low|good|bad)\b/, /should i (stop|increase|reduce|skip|change)/, /\bi('m| am| will|'ll) (going to )?stop taking\b/,
   /diagnos/, /symptom/, /do i have\b/, /\bit hurts\b/, /\bpain in\b/, /is (my|this) result (good|bad)/,
 ];
 

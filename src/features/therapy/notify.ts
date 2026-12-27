@@ -222,3 +222,12 @@ export async function alarmStatus(): Promise<{ notifications: boolean; exact: bo
   const e = await Notifications.getExactAlarmPermissionsAsync().catch(() => ({ granted: true }));
   return { notifications: n.granted, exact: e.granted };
 }
+
+/** Undo of snoozeReminder. */
+export async function cancelSnooze(d: Pick<DoseData, 'date' | 'time'>): Promise<void> {
+  await Notifications.cancelScheduledNotificationAsync(`therapy-snooze-${d.date}-${d.time}`).catch(() => {});
+}
+
+export async function cancelTestAlarm(): Promise<void> {
+  await Notifications.cancelScheduledNotificationAsync('therapy-test').catch(() => {});
+}

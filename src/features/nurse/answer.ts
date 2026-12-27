@@ -6,6 +6,7 @@
  * Pure: tested in tests/answer.test.ts.
  */
 import { normalize } from './safety.ts';
+import { helpFromRegistry } from '../actions/registry.ts';
 import { addDays, appliesOn, dayTitle, isoDate, weekOf, type DayItem } from '../therapy/day.ts';
 
 export type Lang = 'sr' | 'en';
@@ -446,30 +447,9 @@ function answerDocument(folded: string, data: MilaData, lang: Lang, out: Out): v
   for (const { d } of scored) out.line(`• ${out.link(d.date ? `${d.name}, ${d.date}` : d.name, `/document/${d.id}`)}`);
 }
 
+/** The help list, made from the action registry and grouped by page. */
 export function helpText(lang: Lang): string {
-  return lang === 'sr'
-    ? [
-        'Za sada odgovaram iz podataka na ovom telefonu. Možete da me pitate, na primer:',
-        '• „Koje lekove pijem sutra?“',
-        '• „Koja mi je trenutna terapija?“',
-        '• „Kada mi je sledeći pregled i šta da ponesem?“',
-        '• „Kada mi ističe uput?“',
-        '• „Koja pitanja imam za kardiologa?“',
-        '• „Koliki mi je bio holesterol?“',
-        '• „Nađi otpusnu listu.“',
-        'Ne mogu da procenim zdravlje ni da menjam terapiju – to radi lekar.',
-      ].join('\n')
-    : [
-        'For now I answer from the data on this phone. You can ask me, for example:',
-        '• “Which medicines do I take tomorrow?”',
-        '• “What is my current therapy?”',
-        '• “When is my next appointment and what should I bring?”',
-        '• “When does my referral expire?”',
-        '• “What questions do I have for the cardiologist?”',
-        '• “What was my cholesterol?”',
-        '• “Find the discharge letter.”',
-        "I can't judge your health or change your therapy – your doctor does that.",
-      ].join('\n');
+  return helpFromRegistry(lang);
 }
 
 /** Mila's answer to an allowed question (classify() has already run). */

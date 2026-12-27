@@ -320,6 +320,11 @@ export async function deleteAppointment(db: SQLiteDatabase, id: number): Promise
   await db.runAsync('UPDATE appointments SET deleted = 1 WHERE id = ?', id);
 }
 
+/** Undo of deleteAppointment. */
+export async function restoreAppointment(db: SQLiteDatabase, id: number): Promise<void> {
+  await db.runAsync('UPDATE appointments SET deleted = 0 WHERE id = ?', id);
+}
+
 export { findAuthorSpecialty };
 
 /** "Bila sam", "Nisam bila", "Otkazano", or null to take it back. */

@@ -35,6 +35,8 @@ export interface TherapyItem {
   needsReview: boolean;
   edited: boolean;
   stopped: boolean;
+  /** YYYY-MM-DD: when the doctor stopped it, if the user said so. */
+  stoppedOn: string | null;
   shiftMinutes: number;
   weekday: number | null;
   /** Derived from the instructions. */
@@ -67,6 +69,7 @@ interface Row {
   needs_review: number;
   edited: number;
   stopped: number;
+  stopped_on: string | null;
   shift_minutes: number;
   weekday: number | null;
   prescribed_status: string | null;
@@ -103,6 +106,7 @@ function fromRow(r: Row, today: Date): TherapyItem {
     needsReview: !!r.needs_review,
     edited: !!r.edited,
     stopped: !!r.stopped,
+    stoppedOn: r.stopped_on,
     shiftMinutes: r.shift_minutes ?? 0,
     weekday: r.weekday,
     parsed,
@@ -122,7 +126,7 @@ const SELECT = `SELECT t.*, d.name AS document_name FROM therapy_items t
   LEFT JOIN documents d ON d.id = t.document_id`;
 
 export async function listTherapy(db: SQLiteDatabase, today = new Date()): Promise<TherapyItem[]> {
-  const rows = await db.getAllAsync<Row>(`${SELECT} ORDER BY t.id`);
+  const rows = await db.getAllAsync<Row>(`${SELECT} WHERE t.removed = 0 ORDER BY t.id`);
   return rows.map((r) => fromRow(r, today));
 }
 
@@ -213,9 +217,29 @@ export async function setTherapyChoice(
   );
 }
 
-/** Marks an item as finished (e.g. the doctor stopped it). It stays in the list, under "Završene". */
-export async function setTherapyStopped(db: SQLiteDatabase, id: number, stopped: boolean): Promise<void> {
-  await db.runAsync('UPDATE therapy_items SET stopped = ? WHERE id = ?', stopped ? 1 : 0, id);
+/**
+ * Marks an item as finished (e.g. the doctor stopped it, from `on`, YYYY-MM-DD). It stays in the
+ * list, under the earlier therapy. `false` puts it back.
+ */
+export async function setTherapyStopped(db: SQLiteDatabase, id: number, stopped: boolean, on?: string): Promise<void> {
+  await db.runAsync(
+    'UPDATE therapy_items SET stopped = ?, stopped_on = ?, stop_reason = ? WHERE id = ?',
+    stopped ? 1 : 0,
+    stopped ? (on ?? null) : null,
+    stopped ? 'doctor' : null,
+    id,
+  );
+}
+
+export type RemoveReason = 'wrong' | 'duplicate' | 'other';
+
+/** Taken off the list (written wrongly, a duplicate…). Kept hidden, so it can be put back. */
+export async function removeTherapyItem(db: SQLiteDatabase, id: number, reason: RemoveReason): Promise<void> {
+  await db.runAsync('UPDATE therapy_items SET removed = 1, stop_reason = ? WHERE id = ?', reason, id);
+}
+
+export async function restoreTherapyItem(db: SQLiteDatabase, id: number): Promise<void> {
+  await db.runAsync('UPDATE therapy_items SET removed = 0, stop_reason = NULL WHERE id = ?', id);
 }
 
 export async function deleteTherapyForDocument(db: SQLiteDatabase, documentId: number): Promise<void> {

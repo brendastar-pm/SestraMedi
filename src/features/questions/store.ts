@@ -271,8 +271,8 @@ export async function addQuestion(
     specialty?: string | null;
     appointmentId?: number | null;
   },
-): Promise<void> {
-  await db.runAsync(
+): Promise<number> {
+  const res = await db.runAsync(
     `INSERT INTO questions (auto_key, text_sr, text_en, topic, source_type, source_id, specialty, appointment_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     opts.autoKey ?? null,
@@ -284,6 +284,7 @@ export async function addQuestion(
     opts.specialty ?? null,
     opts.appointmentId ?? null,
   );
+  return res.lastInsertRowId;
 }
 
 export async function answerQuestion(db: SQLiteDatabase, id: number, answer: string | null): Promise<void> {
@@ -306,6 +307,11 @@ export async function deleteQuestion(db: SQLiteDatabase, id: number): Promise<vo
     'UPDATE questions SET deleted = 1, audio_path = NULL, audio_seconds = NULL, transcript = NULL WHERE id = ?',
     id,
   );
+}
+
+/** Undo of deleteQuestion (the recording, if any, is gone). */
+export async function restoreQuestion(db: SQLiteDatabase, id: number): Promise<void> {
+  await db.runAsync('UPDATE questions SET deleted = 0 WHERE id = ?', id);
 }
 
 /** The question written on a document page ("Pitanje za lekara"). */

@@ -249,6 +249,11 @@ function Row({
           </Text>
         ) : null}
         {full && period ? <Text style={styles.detail}>{period}</Text> : null}
+        {item.stopped && item.stoppedOn ? (
+          <Text style={styles.detail}>
+            {t('therapy.stoppedOn').replace('{date}', item.stoppedOn.split('-').reverse().join('.'))}
+          </Text>
+        ) : null}
         {full ? (
           item.doctor ? (
             <Text style={styles.origin}>

@@ -150,6 +150,6 @@ test('finding a document', () => {
 });
 
 test('an honest list of what Mila can answer, in English too', () => {
-  assert.match(answer('Pričaj mi o vremenu', DATA, 'sr', TODAY).body, /Za sada odgovaram iz podataka na ovom telefonu/);
+  assert.match(answer('Pričaj mi o vremenu', DATA, 'sr', TODAY).body, /Odgovaram iz podataka na ovom telefonu/);
   assert.match(answer('Which medicines do I take tomorrow?', DATA, 'en', TODAY).body, /^Medicines for Sunday, 27 December:/);
 });
