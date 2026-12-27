@@ -1,9 +1,0 @@
-expo.modules.amivavoices.amiva-voices-pngs-0 /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/generated/res/pngs/debug
-expo.modules.amivavoices.amiva-voices-updated_navigation_xml-1 /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/generated/updated_navigation_xml/debug
-expo.modules.amivavoices.amiva-voices-mergeDebugResources-2 /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
-expo.modules.amivavoices.amiva-voices-mergeDebugResources-3 /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
-expo.modules.amivavoices.amiva-voices-debug-4 /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/merged_res/debug/mergeDebugResources
-expo.modules.amivavoices.amiva-voices-debug-5 /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/packaged_res/debug/packageDebugResources
-expo.modules.amivavoices.amiva-voices-debug-6 /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/src/debug/res
-expo.modules.amivavoices.amiva-voices-main-7 /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/src/main/res
-gradleHome-0 /Users/ana.pegan2103/.gradle
