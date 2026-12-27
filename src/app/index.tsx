@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { ActionCard, type ActionRequest } from '../components/ActionCard';
+import { TherapyOfferCard } from '../components/TherapyOfferCard';
+import type { TherapyOffer } from '../features/therapy/offer';
 import { parseCommand } from '../features/actions/parse';
 import { actionById, type ActionId } from '../features/actions/registry';
 import type { ActionUi } from '../features/actions/run';
@@ -65,6 +67,8 @@ interface Message {
   action?: { request: ActionRequest; data: MilaData; text: string };
   /** Nothing fitted: the closest actions, to pick from. */
   suggest?: ActionId[];
+  /** Medicines read from a document, waiting for the user's yes. */
+  offer?: TherapyOffer;
 }
 
 
@@ -247,14 +251,13 @@ export default function ChatScreen() {
     await upload(source, showDocument);
   }
 
-  function showDocument(doc: StoredDocument, therapyCount: number) {
+  function showDocument(doc: StoredDocument, offer: TherapyOffer | null) {
     const now = `${Date.now()}-${doc.id}`;
     const summary = documentSummary(doc.parsed, {
       lang,
       name: doc.name,
       textFound: doc.text.trim().length > 0,
       unsupported: !isReadable(doc.mimeType, doc.name),
-      therapyCount,
     });
     setMessages((m) => [
       ...m,
@@ -269,6 +272,8 @@ export default function ChatScreen() {
         ],
       },
     ]);
+    // What was read goes nowhere before the user checks it.
+    if (offer) setMessages((m) => [...m, { id: `o${now}`, author: 'nurse', body: '', offer }]);
     // A report often ends with the next visit ("Kontrola za 3 meseca"): offer it, never save it unasked.
     const visit = doc.parsed.kind !== 'referral' ? findNextVisit(doc.text, doc.parsed.date, new Date()) : undefined;
     if (visit) {
@@ -389,6 +394,13 @@ export default function ChatScreen() {
                     </View>
                   </Pressable>
                 ) : null}
+              </View>
+            );
+          }
+          if (item.offer) {
+            return (
+              <View style={[bubbleStyle, styles.card, styles.wide]}>
+                <TherapyOfferCard offer={item.offer} />
               </View>
             );
           }

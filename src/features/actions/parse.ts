@@ -377,6 +377,10 @@ export function parseCommand(text: string, data: ActionData, lang: Lang, now: Da
     if (page && !/\b(poslednj|zadnj|nalaz od)\b/.test(t)) return action('open.page', { page: page[1] });
   }
 
+  // ----- Medicines from a document -----
+  if (/\b(dodaj|upisi|prenesi|unesi|add)\b.*\b(lek\w*|terapij\w*|medicine\w*)\b.*\b(iz|sa|from)\b/.test(t) && !meds.length)
+    return oneDoc('therapy.fromDocument', documentsIn(t.replace(/^.*?\b(iz|sa|from)\b/, ''), data.documents), {});
+
   // ----- Doses -----
   if (!asks) {
     if (/\b(ponisti|obrisi|izbrisi|undo|clear)\b.*\b(oznak\w*|popil\w*|popijen\w*|doz\w*|mark)\b/.test(t) || /\b(ponisti|undo)\b/.test(t) && meds.length) {
@@ -607,6 +611,8 @@ export function formFor(id: ActionId, p: Params): { pathname: string; params?: R
     case 'med.stop':
     case 'med.remove':
     case 'med.restore':
+    case 'therapy.fromDocument':
+      return { pathname: '/therapy', params: p.documentId ? { offer: String(p.documentId) } : {} };
     case 'med.edit':
     case 'med.time':
       return p.medId ? { pathname: '/therapy/[id]', params: { id: String(p.medId) } } : { pathname: '/therapy' };

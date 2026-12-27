@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { findDiagnosis, extractTherapy, type TherapyKind } from './extract';
+import { findDiagnosis, type TherapyDraft, type TherapyKind } from './extract';
+import { buildOffer, type TherapyOffer } from './offer';
 import { findAuthorSpecialty, specialtyByKey } from '../appointments/parse';
 import { genitive, gpQuestion, initialStatus, type PrescribedStatus } from './prescribing';
 import {
@@ -137,6 +138,7 @@ export async function getTherapyItem(db: SQLiteDatabase, id: number, today = new
 
 interface DocRow {
   id: number;
+  name: string;
   extracted_text: string | null;
   kind: string;
   doctor: string | null;
@@ -145,45 +147,102 @@ interface DocRow {
   created_at: string;
 }
 
-/** Reads the therapy out of one document and stores it. Returns how many items were added. */
-export async function addTherapyFromDocument(db: SQLiteDatabase, documentId: number): Promise<number> {
+// documents.therapy_read: 0 not read yet, 2 offered and waiting for the user's yes, 1 decided.
+
+/** What can be added from one document, nothing written. Null when the document is gone. */
+export async function therapyOffer(db: SQLiteDatabase, documentId: number): Promise<TherapyOffer | null> {
   const doc = await db.getFirstAsync<DocRow>(
-    'SELECT id, extracted_text, kind, doctor, institution, issued_on, created_at FROM documents WHERE id = ?',
+    `SELECT id, name, extracted_text, COALESCE(kind_override, kind) AS kind, doctor, institution, issued_on, created_at
+     FROM documents WHERE id = ?`,
     documentId,
   );
-  if (!doc) return 0;
-  const text = doc.extracted_text ?? '';
-  // Lab results list measured values, not therapy ("1 ml urina" is not a medicine).
-  const items = doc.kind === 'lab_result' ? [] : extractTherapy(text);
-  const diagnosis = findDiagnosis(text) ?? null;
+  if (!doc) return null;
+  const listed = await db.getAllAsync<{ name: string; dose: string | null }>(
+    'SELECT name, dose FROM therapy_items WHERE document_id = ? AND removed = 0',
+    documentId,
+  );
+  return buildOffer({ ...doc, text: doc.extracted_text ?? '' }, listed);
+}
+
+/** A newly saved document: its therapy waits for the user's yes. Returns the offer, or null if none. */
+export async function offerTherapy(db: SQLiteDatabase, documentId: number): Promise<TherapyOffer | null> {
+  const offer = await therapyOffer(db, documentId);
+  const any = !!offer?.items.some((i) => !i.listed);
+  await db.runAsync('UPDATE documents SET therapy_read = ? WHERE id = ?', any ? 2 : 1, documentId);
+  return any ? offer : null;
+}
+
+/** Documents whose therapy still waits for the user's yes ("Ne sada" keeps them here). */
+export async function waitingOffers(db: SQLiteDatabase): Promise<TherapyOffer[]> {
+  const rows = await db.getAllAsync<{ id: number }>('SELECT id FROM documents WHERE therapy_read = 2 ORDER BY id');
+  const offers: TherapyOffer[] = [];
+  for (const r of rows) {
+    const o = await therapyOffer(db, r.id);
+    if (o?.items.some((i) => !i.listed)) offers.push(o);
+    else await db.runAsync('UPDATE documents SET therapy_read = 1 WHERE id = ?', r.id);
+  }
+  return offers;
+}
+
+/** Documents added before offers existed are offered too, never added unasked. */
+export async function readTherapyFromNewDocuments(db: SQLiteDatabase): Promise<void> {
+  const rows = await db.getAllAsync<{ id: number }>('SELECT id FROM documents WHERE therapy_read = 0');
+  for (const r of rows) await offerTherapy(db, r.id);
+}
+
+/** The user's yes: the ticked items, as corrected, go to "Lekovi". Returns the new ids, for undo. */
+export async function addTherapyItems(
+  db: SQLiteDatabase,
+  documentId: number,
+  items: (TherapyDraft & { edited?: boolean })[],
+): Promise<number[]> {
+  const doc = await db.getFirstAsync<DocRow>(
+    'SELECT id, name, extracted_text, kind, doctor, institution, issued_on, created_at FROM documents WHERE id = ?',
+    documentId,
+  );
+  if (!doc) return [];
+  const diagnosis = findDiagnosis(doc.extracted_text ?? '') ?? null;
   // Without a date on the document, the therapy starts when it was added.
   const start = doc.issued_on ?? ddmmyyyy(new Date(doc.created_at.replace(' ', 'T') + 'Z'));
+  const ids: number[] = [];
   for (const i of items) {
-    await db.runAsync(
+    const r = await db.runAsync(
       `INSERT INTO therapy_items (document_id, kind, name, dose, instructions, source_line, start_date,
-         doctor, institution, diagnosis, needs_review)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         doctor, institution, diagnosis, needs_review, edited)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       doc.id,
       i.kind,
-      i.name,
-      i.dose ?? null,
-      i.instructions,
+      i.name.trim(),
+      i.dose?.trim() || null,
+      i.instructions.trim(),
       i.sourceLine,
       start,
       doc.doctor,
       doc.institution,
       diagnosis,
-      i.needsReview ? 1 : 0,
+      i.needsReview && !i.edited ? 1 : 0,
+      i.edited ? 1 : 0,
     );
+    ids.push(r.lastInsertRowId);
   }
   await db.runAsync('UPDATE documents SET therapy_read = 1 WHERE id = ?', doc.id);
-  return items.length;
+  await syncPrescribing(db);
+  return ids;
 }
 
-/** Documents added before the therapy list existed are read once, the first time it opens. */
-export async function readTherapyFromNewDocuments(db: SQLiteDatabase): Promise<void> {
-  const rows = await db.getAllAsync<{ id: number }>('SELECT id FROM documents WHERE therapy_read = 0');
-  for (const r of rows) await addTherapyFromDocument(db, r.id);
+/** Undo of the yes: the items and what came with them are gone, and the offer waits again. */
+export async function removeTherapyImport(db: SQLiteDatabase, documentId: number, ids: number[]): Promise<void> {
+  for (const id of ids) {
+    await db.runAsync("DELETE FROM questions WHERE auto_key = 'gp-rx:' || ?", id);
+    await db.runAsync('DELETE FROM dose_log WHERE therapy_id = ?', id);
+    await db.runAsync('DELETE FROM therapy_items WHERE id = ?', id);
+  }
+  await db.runAsync('UPDATE documents SET therapy_read = 2 WHERE id = ?', documentId);
+}
+
+/** "Ne sada": nothing written; the document stays offered on "Lekovi". */
+export async function offerAgain(db: SQLiteDatabase, documentId: number): Promise<void> {
+  await db.runAsync('UPDATE documents SET therapy_read = 2 WHERE id = ?', documentId);
 }
 
 export interface TherapyEdit {

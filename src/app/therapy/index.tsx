@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ScreenTitle } from '../../components/ui/ScreenTitle';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
@@ -21,10 +21,14 @@ import { duplicateNames, weekdayOf } from '../../features/therapy/schedule';
 import {
   listTherapy,
   readTherapyFromNewDocuments,
+  therapyOffer,
+  waitingOffers,
   syncPrescribing,
   type TherapyItem,
 } from '../../features/therapy/store';
 import { specialtyByKey } from '../../features/appointments/parse';
+import { TherapyOfferCard } from '../../components/TherapyOfferCard';
+import type { TherapyOffer } from '../../features/therapy/offer';
 import { genitive, reminderText } from '../../features/therapy/prescribing';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
@@ -47,15 +51,27 @@ export default function TherapyScreen() {
   const [filter, setFilter] = useState<TherapyFilter>(EMPTY_FILTER);
   const [showFilters, setShowFilters] = useState(false);
   const [view, setView] = useState<'list' | 'days'>('list');
+  // Documents whose medicines wait for a yes; "?offer=5" (from Mila) shows that one even if decided.
+  const { offer: offerParam } = useLocalSearchParams<{ offer?: string }>();
+  const [offers, setOffers] = useState<TherapyOffer[]>([]);
+
+  const reload = useCallback(() => {
+    listTherapy(db)
+      .then(setItems)
+      .catch((e) => console.warn('Loading therapy failed', e));
+  }, [db]);
 
   useFocusEffect(
     useCallback(() => {
-      readTherapyFromNewDocuments(db)
-        .then(() => syncPrescribing(db))
-        .then(() => listTherapy(db))
-        .then(setItems)
-        .catch((e) => console.warn('Loading therapy failed', e));
-    }, [db]),
+      (async () => {
+        await readTherapyFromNewDocuments(db);
+        await syncPrescribing(db);
+        const waiting = await waitingOffers(db);
+        const asked = offerParam ? await therapyOffer(db, Number(offerParam)) : null;
+        setOffers(asked && !waiting.some((o) => o.documentId === asked.documentId) ? [asked, ...waiting] : waiting);
+        setItems(await listTherapy(db));
+      })().catch((e) => console.warn('Loading therapy failed', e));
+    }, [db, offerParam]),
   );
 
   if (!items) return null;
@@ -78,7 +94,12 @@ export default function TherapyScreen() {
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <ScreenTitle title={t('section.medications')} />
         <Text style={styles.note}>{t('therapy.note')}</Text>
-        {items.length === 0 ? <Text style={styles.empty}>{t('therapy.empty')}</Text> : null}
+        {offers.map((o) => (
+          <View key={o.documentId} style={styles.offer}>
+            <TherapyOfferCard offer={o} onAnswered={reload} label={t('offer.waiting')} />
+          </View>
+        ))}
+        {items.length === 0 && !offers.length ? <Text style={styles.empty}>{t('therapy.empty')}</Text> : null}
 
         {items.length ? (
           <>
@@ -286,6 +307,14 @@ function Row({
 }
 
 const styles = StyleSheet.create({
+  offer: {
+    gap: theme.space.sm,
+    padding: theme.space.md,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: theme.color.primary,
+    backgroundColor: theme.color.surface,
+  },
   filterButton: {
     minHeight: theme.touchMin,
     borderRadius: 24,

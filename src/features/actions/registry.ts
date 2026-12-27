@@ -43,6 +43,7 @@ export type ActionId =
   | 'med.remove'
   | 'med.restore'
   | 'med.edit'
+  | 'therapy.fromDocument'
   | 'med.time'
   | 'question.add'
   | 'question.answer'
@@ -294,6 +295,17 @@ export const ACTIONS: ActionSpec[] = [
     covers: ['setTherapyStopped'],
     title: { sr: 'Vrati lek u trenutnu terapiju', en: 'Put a medicine back in the current therapy' },
     example: { sr: '„Vrati Enalapril u terapiju“', en: '“Put Enalapril back”' },
+  }),
+  A({
+    id: 'therapy.fromDocument',
+    page: 'therapy',
+    danger: 'normal',
+    // The card that opens asks again, item by item, before anything is written.
+    opensScreen: true,
+    needs: ['documentId'],
+    covers: ['addTherapyItems', 'removeTherapyImport', 'offerAgain'],
+    title: { sr: 'Dodaj lekove iz dokumenta', en: 'Add the medicines from a document' },
+    example: { sr: '„Dodaj lekove iz poslednjeg nalaza“', en: '“Add the medicines from the last report”' },
   }),
   A({
     id: 'med.edit',
@@ -618,6 +630,10 @@ export function confirmText(id: ActionId, p: Params, lang: Lang): string {
         : `Shall I remove ${p.medName} from the list (${REASON[p.reason!].en})? It is kept and can be put back.`;
     case 'med.restore':
       return sr ? `Da vratim ${p.medName} u trenutnu terapiju?` : `Shall I put ${p.medName} back in the current therapy?`;
+    case 'therapy.fromDocument':
+      return sr
+        ? `Otvaram lekove iz dokumenta „${p.documentName}“, da ih proverite pre upisa.`
+        : `Opening the medicines from “${p.documentName}”, to check them before adding.`;
     case 'med.edit':
     case 'med.time':
       return sr ? `Otvaram ${p.medName}, da tamo ispravite.` : `Opening ${p.medName}, to correct it there.`;

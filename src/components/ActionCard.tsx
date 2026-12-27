@@ -128,8 +128,8 @@ export function ActionCard({
           </Text>
           {choices ? (
             <View style={styles.row} accessibilityRole="radiogroup">
-              {choices.map((c) => (
-                <Btn key={c.label} label={c.label} onPress={() => pick(c)} />
+              {choices.map((c, i) => (
+                <Btn key={`${i}-${c.label}`} label={c.label} onPress={() => pick(c)} />
               ))}
             </View>
           ) : null}

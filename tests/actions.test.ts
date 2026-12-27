@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseCommand, type ActionData } from '../src/features/actions/parse.ts';
-import { ACTIONS, NOT_ACTIONS, confirmText, helpFromRegistry, secondConfirm } from '../src/features/actions/registry.ts';
+import { ACTIONS, NOT_ACTIONS, actionById, confirmText, helpFromRegistry, secondConfirm } from '../src/features/actions/registry.ts';
 import { classify } from '../src/features/nurse/safety.ts';
 import { readInstructions, planItem } from '../src/features/therapy/schedule.ts';
 
@@ -102,6 +102,15 @@ test('ambiguity: "Concor" with two Concors asks which', () => {
   assert.deepEqual(r.choices?.[1].params.doses?.map((d) => d.therapyId), [9]);
   const one = parseCommand('Popila sam Concor 5', data, 'sr', NOW);
   assert.equal(one.kind === 'action' && one.params.doses?.length, 1);
+});
+
+test('medicines from a document open the check card, never write directly', () => {
+  const r = parseCommand('Dodaj lekove iz otpusne liste', DATA, 'sr', NOW);
+  assert.equal(r.kind, 'action');
+  if (r.kind !== 'action') return;
+  assert.equal(r.id, 'therapy.fromDocument');
+  assert.equal(actionById(r.id).opensScreen, true);
+  assert.equal(r.params.documentId, 12);
 });
 
 test('a question about the doses is answered, not done', () => {

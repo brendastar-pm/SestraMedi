@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { addTherapyFromDocument } from '../therapy/store';
+import { offerTherapy } from '../therapy/store';
+import type { TherapyOffer } from '../therapy/offer';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Alert } from 'react-native';
@@ -65,7 +66,7 @@ export function useDocumentUpload() {
 
   async function upload(
     source: UploadSource,
-    onSaved?: (doc: StoredDocument, therapyCount: number) => void,
+    onSaved?: (doc: StoredDocument, offer: TherapyOffer | null) => void,
   ): Promise<StoredDocument[]> {
     const consents = await loadConsents(db);
     if (!consents.health_data) {
@@ -79,9 +80,10 @@ export function useDocumentUpload() {
       setProgress({ current: i + 1, total: files.length });
       try {
         const doc = await addDocument(db, file);
-        const therapyCount = await addTherapyFromDocument(db, doc.id);
+        // Nothing goes to "Lekovi" before the user checks it: the chat shows what was read.
+        const offer = await offerTherapy(db, doc.id);
         saved.push(doc);
-        onSaved?.(doc, therapyCount);
+        onSaved?.(doc, offer);
       } catch (e) {
         console.warn('Saving document failed', e);
         failed += 1;
