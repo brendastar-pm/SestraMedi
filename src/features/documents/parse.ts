@@ -279,8 +279,8 @@ export function documentSummary(
   if (therapyCount > 0) {
     lines.push(
       sr
-        ? `Stavke terapije iz dokumenta (${therapyCount}) upisala sam na stranicu „Terapija“, a predlog rasporeda je u „Dnevni raspored“. Raspored sledi samo uputstva lekara iz dokumenta.`
-        : `I added the therapy items from the document (${therapyCount}) to "Therapy", and a suggested schedule is in "Daily schedule". It follows only the doctor's written instructions.`,
+        ? `Stavke terapije iz dokumenta (${therapyCount}) upisala sam u „Lekovi“, a predlog rasporeda je u „Danas“. Raspored sledi samo uputstva lekara iz dokumenta.`
+        : `I added the therapy items from the document (${therapyCount}) to "Medicines", and a suggested schedule is in "Today". It follows only the doctor's written instructions.`,
     );
   }
   lines.push(
