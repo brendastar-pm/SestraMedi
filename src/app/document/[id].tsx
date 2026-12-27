@@ -22,7 +22,7 @@ import {
 import { getDocumentNote, setDocumentNote } from '../../features/questions/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 import { KeyboardSafe } from '../../components/KeyboardSafe';
 import { VaultImage } from '../../components/VaultImage';
 import { keepPlainWhileAway, plainUri } from '../../features/privacy/vault';
@@ -254,7 +254,7 @@ export default function DocumentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.sm },
   preview: { width: '100%', height: 320, borderRadius: theme.radius, backgroundColor: theme.color.surface },
   name: { fontSize: theme.font.small, color: theme.color.textMuted },
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
   note: { fontSize: theme.font.small, color: theme.color.textMuted, lineHeight: 24 },
   input: {
     minHeight: theme.touch * 2,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     borderRadius: 12,
     padding: theme.space.sm,
@@ -293,4 +293,4 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: theme.font.body, color: theme.color.primary, fontWeight: '600' },
   danger: { borderColor: theme.color.danger },
   dangerText: { color: theme.color.danger },
-});
+}));

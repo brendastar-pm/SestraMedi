@@ -55,6 +55,19 @@ srpski i engleski, veličina slova telefona 100 %, 130 % i 200 %, TalkBack 15.
 | 18 | 2.3.3 Animacije iz interakcije | AAA | Donji prozori klize i blede i kad je u telefonu uključeno „Ukloni animacije“ | **Ispravljeno**: tada se pojavljuju bez animacije |
 | 19 | 1.4.12 Razmak teksta | AA | Visina reda je zadata u temi | Android ne dozvoljava korisniku da menja razmak; visine reda rastu sa slovima telefona i na 200 % se tekst nije sekao na 4 proverena ekrana |
 
+### Izgled i čitanje (Podešavanja › Izgled i čitanje)
+
+Dodato posle revizije, za korisnike kojima veličina slova telefona, kontrast ili TalkBack nisu dovoljni:
+
+| Šta | Kako radi | Kriterijumi |
+|---|---|---|
+| **Veličina slova** | Normalna, Veća, Velika, Najveća (×1; 1,15; 1,3; 1,5), *preko* veličine slova telefona. Zajedno najviše ×2, da se redovi i dalje lome i ekrani staju (`combinedScale`, test u `tests/display.test.ts`). Primer teksta na istom ekranu | 1.4.4, 1.4.10 |
+| **Izgled** | Standardni, **Jak kontrast** (bela pozadina, crna slova, ivice kartica i polja 2 dp i crne, bez obojenih pozadina iza reči: status ostaje reč + ikona + ivica, linkovi podvučeni), **Tamni**, **Kao na telefonu** (tamni kad je telefon u tamnom režimu). Svi parovi boja svakog izgleda prolaze iste testove: tekst 7 : 1, ivice i ikone 3 : 1 | 1.4.3, 1.4.6, 1.4.11 |
+| **Mila čita naglas** | Bez TalkBack-a: uključeno „Čitaj Miline odgovore naglas“ izgovara svaki novi odgovor; ispod svakog odgovora je dugme „Čitaj naglas“ (48 dp, sa natpisom), dok čita „Zaustavi čitanje“. Brzina Sporije/Normalno. Čita **glas sa telefona** (Android TextToSpeech); glas koji traži internet se ne bira, tekst ne izlazi iz telefona. Linkovi se čitaju kao reči, adrese i simboli se preskaču, „mg“ kao „miligrama“, „1.25“ kao „1,25“. Kad je TalkBack uključen, Mila ne čita sama (da se ne čuju dva glasa). Čitanje staje kad počne snimanje glasa, poziv ili kad aplikacija ode u pozadinu. Ako na telefonu nema srpskog glasa, piše to rečima i nudi dugme „Otvori podešavanja govora“; ako postoji hrvatski, čita njim i to kaže | 1.1.1 (pomoć), 1.4.2, 2.2.2, 3.3.5 |
+| **Naredbe Mili** | „Povećaj slova“, „Smanji slova“, „Najveća slova“, „Uključi jak kontrast“, „Tamni režim“, „Čitaj mi naglas“, „Nemoj da čitaš naglas“; svaka sa potvrdom i „Poništi“ | 3.3.5 |
+
+Promena izgleda ili veličine slova crta sve ekrane ponovo; razgovor sa Milom i odgovori na kartice ostaju (čuvaju se u memoriji telefona dok je aplikacija otvorena).
+
 ## Šta nije provereno
 
 - **TalkBack gestovima na pravom telefonu.** Na emulatoru dodir iz `adb` ne pomera fokus, nego aktivira

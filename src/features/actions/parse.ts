@@ -356,6 +356,7 @@ const PAGES: [RegExp, string][] = [
   [/\bkalendar\w*|\bcalendar\b/, '/calendar'],
   [/\balarm\w*/, '/alarms'],
   [/\bprivatnost\w*|\bprivacy\b/, '/privacy'],
+  [/\bizgled\w*|\bvelicin\w* slova|\bcitanj\w* naglas|\bdisplay\b/, '/display'],
   [/\bpodesavanj\w*|\bsettings\b/, '/settings'],
 ];
 
@@ -421,6 +422,28 @@ export function parseCommand(text: string, data: ActionData, lang: Lang, now: Da
   if (/\bprobn\w* alarm|\btest(iraj|ni)? alarm|\btest alarm/.test(t)) return action('alarm.test', {});
   if (/\b(ukljuci|upali|aktiviraj|turn on|enable)\b.*\b(podsetni\w*|alarm\w*|reminders?)\b/.test(t)) return action('reminders.on', {});
   if (/\b(iskljuci|ugasi|deaktiviraj|turn off|disable)\b.*\b(podsetni\w*|alarm\w*|reminders?)\b/.test(t)) return action('reminders.off', {});
+
+  // ----- Izgled i čitanje -----
+  if (/\b(slova|slov\w*|tekst\w*|font\w*|letters|text)\b/.test(t) && /\b(povecaj|uvecaj|vec[aei]|krupnij\w*|najvec\w*|smanji|umanji|manj[aei]|sitnij\w*|normaln\w*|obicn\w*|velik\w*|bigger|larger|largest|smaller|normal|increase|decrease|enlarge)\b/.test(t)) {
+    if (/\b(najvec\w*|largest|biggest|maksimaln\w*)\b/.test(t)) return action('display.textSize', { textStep: 3 });
+    if (/\b(normaln\w*|obicn\w*|normal|standard\w*)\b/.test(t)) return action('display.textSize', { textStep: 0 });
+    if (/\b(smanji|umanji|manj[aei]|sitnij\w*|smaller|decrease)\b/.test(t)) return action('display.textSize', { textDelta: -1 });
+    return action('display.textSize', { textDelta: 1 });
+  }
+  if (/\b(kontrast\w*|contrast)\b/.test(t)) {
+    const off = /\b(iskljuci|ugasi|bez|vrati|turn off|disable|normal\w*|obican|standard\w*)\b/.test(t);
+    return action('display.look', { look: off ? 'standard' : 'contrast' });
+  }
+  if (/\b(tamn\w*|dark)\b.*\b(rezim\w*|izgled\w*|tem\w*|mode|look|theme|ekran\w*|pozadin\w*)\b|\b(rezim\w*|izgled\w*|mode)\b.*\b(tamn\w*|dark)\b|^(tamni|dark mode)$/.test(t)) {
+    const off = /\b(iskljuci|ugasi|turn off|disable)\b/.test(t);
+    return action('display.look', { look: off ? 'standard' : 'dark' });
+  }
+  if (/\b(svetl\w*|standardn\w*|light)\b.*\b(rezim\w*|izgled\w*|tem\w*|mode|look|theme)\b/.test(t)) return action('display.look', { look: 'standard' });
+  if (/\b(izgled\w*|rezim\w*|look|mode)\b.*\b(kao (na|u) telefonu|like the phone|system)\b/.test(t)) return action('display.look', { look: 'system' });
+  if (/\b(citaj\w*|procitaj\w*|cita\w*|izgovaraj\w*|read\w*)\b.*\b(naglas|glasno|aloud|out loud)\b|\b(naglas|aloud)\b.*\b(citanj\w*|reading)\b/.test(t)) {
+    const off = /\b(nemoj|ne|bez|iskljuci|ugasi|prestani|stop|stop\w*|don'?t|do not|turn off|disable)\b/.test(t);
+    return action('display.readAloud', { on: !off });
+  }
 
   // ----- Privacy -----
   if (/\b(obrisi|izbrisi|delete)\b.*\b(sve|all)\b.*\b(podat\w*|data)\b|\b(obrisi|izbrisi) sve\s*$/.test(t)) return action('privacy.deleteAll', {});
@@ -647,6 +670,10 @@ export function formFor(id: ActionId, p: Params): { pathname: string; params?: R
       return { pathname: '/privacy' };
     case 'language.set':
       return { pathname: '/language' };
+    case 'display.textSize':
+    case 'display.look':
+    case 'display.readAloud':
+      return { pathname: '/display' };
     case 'open.page':
       return p.page ? { pathname: p.page } : null;
   }

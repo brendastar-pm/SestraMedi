@@ -1,0 +1,16 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest10117601252472331764.xml:2:13-83
+INJECTED from /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest10117601252472331764.xml:2:13-83
+	package
+		INJECTED from /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest10117601252472331764.xml
+	xmlns:android
+		ADDED from /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest10117601252472331764.xml:2:23-81
+uses-sdk
+INJECTED from /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest10117601252472331764.xml reason: use-sdk injection requested
+INJECTED from /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest10117601252472331764.xml
+INJECTED from /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest10117601252472331764.xml
+	android:targetSdkVersion
+		INJECTED from /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest10117601252472331764.xml
+	android:minSdkVersion
+		INJECTED from /Users/ana.pegan2103/code/SestraMedi/modules/amiva-voices/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest10117601252472331764.xml

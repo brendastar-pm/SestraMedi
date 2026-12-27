@@ -32,7 +32,7 @@ import type { TherapyOffer } from '../../features/therapy/offer';
 import { genitive, reminderText } from '../../features/therapy/prescribing';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 import { KeyboardSafe } from '../../components/KeyboardSafe';
 
 const KINDS: TherapyKind[] = ['medication', 'diet', 'activity', 'monitoring', 'other'];
@@ -306,7 +306,7 @@ function Row({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   offer: {
     gap: theme.space.sm,
     padding: theme.space.md,
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
   label: { ...theme.type.label, color: theme.color.textMuted, marginTop: theme.space.sm },
   input: {
     height: 48,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     borderRadius: 24,
     paddingHorizontal: theme.space.md,
@@ -381,4 +381,4 @@ const styles = StyleSheet.create({
   pendingText: { ...theme.type.body, color: theme.color.attentionText },
   pendingLink: { minHeight: theme.touchMin, justifyContent: 'center' },
   link: { ...theme.type.strong, color: theme.color.primary, textDecorationLine: 'underline' },
-});
+}));

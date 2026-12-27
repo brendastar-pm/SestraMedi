@@ -27,7 +27,7 @@ import {
 } from '../features/questions/store';
 import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 /** "2026-12-09 17:10:00" (UTC) → "09.12.2026." in local time. */
 export function formatCreated(utc: string): string {
@@ -375,7 +375,7 @@ function Playback({ path, seconds, onDelete }: { path: string; seconds: number; 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: {
     padding: theme.space.md,
     borderRadius: theme.radius,
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: theme.space.sm, flexWrap: 'wrap' },
   input: {
     minHeight: 120,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     borderRadius: 12,
     padding: theme.space.sm,
@@ -418,4 +418,4 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: theme.color.primary },
   primaryText: { color: theme.color.onPrimary },
   stop: { backgroundColor: theme.color.danger, borderColor: theme.color.danger },
-});
+}));

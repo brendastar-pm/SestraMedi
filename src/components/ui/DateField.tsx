@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { formatDmy, monthGrid, parseDmy } from '../../features/forms/datetime';
 import { useI18n } from '../../i18n/I18nProvider';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 import { Icon } from './Icon';
 import { Text } from './Text';
 import { useReduceMotion } from './useReduceMotion';
@@ -129,7 +129,7 @@ export function DateField({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   field: { gap: 4 },
   label: { ...theme.type.label, color: theme.color.textMuted },
   box: {
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: theme.space.md,
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     backgroundColor: theme.color.surface,
   },
@@ -172,4 +172,4 @@ const styles = StyleSheet.create({
   action: { minHeight: 48, paddingHorizontal: theme.space.md, justifyContent: 'center' },
   actionText: { fontSize: 17, fontWeight: '800', color: theme.color.text },
   primaryText: { color: theme.color.primary },
-});
+}));

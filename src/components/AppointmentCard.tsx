@@ -4,7 +4,7 @@ import { specialtyByKey } from '../features/appointments/parse';
 import type { Appointment } from '../features/appointments/store';
 import { addDays, isoDate } from '../features/therapy/day';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 import { Badge } from './ui/Badge';
 import { Icon } from './ui/Icon';
 import { Text } from './ui/Text';
@@ -49,7 +49,7 @@ export function AppointmentCard({ a, note }: { a: Appointment; note?: string }) 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: {
     flexDirection: 'row',
     gap: 14,
@@ -73,4 +73,4 @@ const styles = StyleSheet.create({
   who: { ...theme.type.strong, color: theme.color.text },
   where: { flexDirection: 'row', gap: 4, alignItems: 'flex-start' },
   whereText: { flex: 1, fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
-});
+}));

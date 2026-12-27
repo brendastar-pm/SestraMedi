@@ -4,7 +4,7 @@ import { AppState, StyleSheet, View } from 'react-native';
 import { Text } from './ui/Text';
 import { encryptExistingFiles, purgePlain, refreshVaultViews } from '../features/privacy/vault';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 /** Plain copies left in the cache: the camera, the file picker, OCR work, unfinished dictation. */
 const PLAIN_CACHES = ['ImagePicker', 'DocumentPicker', 'incoming', 'Audio', 'AudioStream'];
@@ -52,7 +52,7 @@ export function FileVault() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   banner: {
     position: 'absolute',
     left: theme.space.md,
@@ -63,4 +63,4 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.text,
   },
   text: { ...theme.type.body, color: theme.color.surface },
-});
+}));

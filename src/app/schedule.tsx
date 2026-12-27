@@ -29,7 +29,7 @@ import { formatDmy, parseDmy } from '../features/forms/datetime';
 import { dayProgress, type DoseLogEntry } from '../features/therapy/adherence';
 import { listDoseLog } from '../features/therapy/doses';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 type Mode = 'day' | 'week';
 
@@ -219,11 +219,11 @@ export default function ScheduleScreen() {
   );
 }
 
-const PARTS: { key: DayPart; icon: IconName; color: string }[] = [
+const PARTS: { key: DayPart; icon: IconName; color: string }[] = themed(() => [
   { key: 'morning', icon: 'sun', color: theme.color.attention },
   { key: 'noon', icon: 'noon', color: theme.color.info },
   { key: 'evening', icon: 'moon', color: theme.color.text },
-];
+]);
 
 function Day({ plan, onChange }: { plan: DayPlan<TherapyItem, Appointment>; onChange: () => void }) {
   const { t } = useI18n();
@@ -364,7 +364,7 @@ function Group({ title, items, icon, log }: { title: string; items: TherapyItem[
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.gap, paddingBottom: theme.space.xl * 2 },
   top: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
   titleBox: { flex: 1 },
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, paddingTop: 8, paddingBottom: 2 },
   groupTitle: { fontSize: 16, fontWeight: '800', color: theme.color.text },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.space.gap, paddingVertical: 10, minHeight: theme.touch },
-  divider: { borderTopWidth: 1, borderTopColor: theme.color.divider },
+  divider: { borderTopWidth: theme.stroke, borderTopColor: theme.color.divider },
   pressed: { opacity: 0.7 },
   rowBox: { paddingBottom: 6 },
   progress: { ...theme.type.strong, color: theme.color.text },
@@ -416,4 +416,4 @@ const styles = StyleSheet.create({
   weekDay: { gap: theme.space.sm, marginTop: theme.space.sm },
   weekHeader: { minHeight: theme.touchMin, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   weekDayTitle: { ...theme.type.strong, color: theme.color.text },
-});
+}));

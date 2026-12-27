@@ -19,7 +19,7 @@ import {
   type CalendarSettings,
 } from '../features/calendar/sync';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 /**
  * "Google kalendar": appointments go into a calendar on the phone, which Google syncs to all the
@@ -173,7 +173,7 @@ export default function CalendarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.gap, paddingBottom: theme.space.xl },
   title: { ...theme.type.display, color: theme.color.text },
   card: { backgroundColor: theme.color.surface, borderRadius: theme.radii.card, padding: theme.space.md, gap: theme.space.sm },
@@ -201,4 +201,4 @@ const styles = StyleSheet.create({
     borderColor: theme.color.border,
   },
   choiceOn: { borderColor: theme.color.primary },
-});
+}));

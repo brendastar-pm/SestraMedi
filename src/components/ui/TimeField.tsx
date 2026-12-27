@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { formatTimeDigits } from '../../features/forms/datetime';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 import { Text, TextInput } from './Text';
 
 /** A time typed as digits only on the number pad; the ":" comes by itself (0930 → 09:30). */
@@ -36,7 +36,7 @@ export function TimeField({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   field: { gap: 4 },
   label: { ...theme.type.label, color: theme.color.textMuted },
   input: {
@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     width: 140,
     paddingHorizontal: theme.space.md,
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     backgroundColor: theme.color.surface,
     fontSize: 22,
@@ -55,4 +55,4 @@ const styles = StyleSheet.create({
   inputError: { borderColor: theme.color.danger, borderWidth: 2 },
   hint: { fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
   error: { fontSize: 15, lineHeight: 20, color: theme.color.danger, fontWeight: '700' },
-});
+}));

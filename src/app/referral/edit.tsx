@@ -21,7 +21,7 @@ import { addReferral, getReferralFields, listReferrals, saveReferralFields } fro
 import { getDocument } from '../../features/documents/store';
 import { formatDmy, parseDmy } from '../../features/forms/datetime';
 import { useI18n } from '../../i18n/I18nProvider';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 import { KeyboardSafe } from '../../components/KeyboardSafe';
 
 interface Form {
@@ -202,7 +202,7 @@ export default function ReferralEdit() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.gap, paddingBottom: theme.space.xl * 2 },
   note: { fontSize: 15, lineHeight: 20, color: theme.color.textMuted },
   card: { backgroundColor: theme.color.surface, borderRadius: theme.radii.card, padding: theme.space.md, gap: theme.space.gap },
@@ -215,10 +215,10 @@ const styles = StyleSheet.create({
     minHeight: theme.touch,
     paddingHorizontal: theme.space.md,
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     backgroundColor: theme.color.surface,
     fontSize: 18,
     color: theme.color.text,
   },
-});
+}));

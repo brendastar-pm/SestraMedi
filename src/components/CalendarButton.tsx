@@ -7,7 +7,7 @@ import { Text } from './ui/Text';
 import type { Appointment } from '../features/appointments/store';
 import { appointmentCalendarState, calendarSettings, setAppointmentInCalendar } from '../features/calendar/sync';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 /** On one appointment: "Dodaj u Google kalendar", or that it is there and how to take it out. */
 export function CalendarButton({ appt }: { appt: Appointment }) {
@@ -66,7 +66,7 @@ export function CalendarButton({ appt }: { appt: Appointment }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   small: {
     minHeight: theme.touchMin,
     paddingHorizontal: theme.space.md,
@@ -77,4 +77,4 @@ const styles = StyleSheet.create({
   },
   smallText: { ...theme.type.strong, color: theme.color.primary },
   note: { ...theme.type.small, fontWeight: '400', color: theme.color.textMuted },
-});
+}));

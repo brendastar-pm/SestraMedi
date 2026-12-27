@@ -55,6 +55,15 @@ export interface ActionUi {
   openAttach: () => void;
   setLang: (l: Lang) => void;
   lang: Lang;
+  /** Izgled i čitanje (the DisplayProvider). */
+  display: {
+    textStep: number;
+    look: NonNullable<Params['look']>;
+    readAloud: boolean;
+    setTextStep: (i: number) => void;
+    setLook: (l: NonNullable<Params['look']>) => void;
+    setReadAloud: (on: boolean) => void;
+  };
 }
 
 export interface Done {
@@ -409,6 +418,35 @@ export async function runAction(
       const prev = ui.lang;
       ui.setLang(p.lang!);
       return { summary: p.lang === 'en' ? 'The app is now in English.' : 'Aplikacija je sada na srpskom.', undo: async () => ui.setLang(prev) };
+    }
+    case 'display.textSize': {
+      const d = ui.display;
+      const prev = d.textStep;
+      const next = Math.max(0, Math.min(3, p.textStep ?? prev + (p.textDelta ?? 1)));
+      const names = sr(lang, 'normalna|veća|velika|najveća', 'normal|larger|large|largest').split('|');
+      if (next === prev)
+        return { summary: next === 3 ? sr(lang, 'Slova su već najveća. Još veća mogu u podešavanjima telefona.', 'The text is already the largest. Bigger is in the phone’s settings.') : sr(lang, `Slova su već: ${names[next]}.`, `The text is already ${names[next]}.`) };
+      d.setTextStep(next);
+      return { summary: sr(lang, `Slova su sada: ${names[next]}.`, `The text is now ${names[next]}.`), undo: async () => d.setTextStep(prev) };
+    }
+    case 'display.look': {
+      const d = ui.display;
+      const prev = d.look;
+      d.setLook(p.look!);
+      const names = sr(lang, 'standardni|jak kontrast|tamni|kao na telefonu', 'standard|high contrast|dark|same as the phone').split('|');
+      const name = names[['standard', 'contrast', 'dark', 'system'].indexOf(p.look!)];
+      return { summary: sr(lang, `Izgled je sada: ${name}.`, `The look is now: ${name}.`), undo: async () => d.setLook(prev) };
+    }
+    case 'display.readAloud': {
+      const d = ui.display;
+      const prev = d.readAloud;
+      d.setReadAloud(p.on !== false);
+      return {
+        summary: p.on === false
+          ? sr(lang, 'Više ne čitam odgovore naglas. Dugme Čitaj naglas je i dalje ispod svakog odgovora.', 'I no longer read replies aloud. The Read aloud button is still under each reply.')
+          : sr(lang, 'Od sada čitam svoje odgovore naglas. Brzinu birate u Podešavanjima › Izgled i čitanje.', 'From now on I read my replies aloud. Choose the speed in Settings › Display and reading.'),
+        undo: async () => d.setReadAloud(prev),
+      };
     }
     default:
       throw new Error(`No executor for ${id}`);

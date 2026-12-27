@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { calendarChanged } from '../features/calendar/sync';
 import { useEffect, useRef, useState } from 'react';
+import { readKept, useKept, writeKept } from '../components/useKept';
 import { AccessibilityInfo, ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { ActionCard, type ActionRequest } from '../components/ActionCard';
@@ -37,7 +38,9 @@ import { linkPages, PAGE_ROUTE } from '../features/nurse/links';
 import { respond } from '../features/nurse/respond';
 import { classify } from '../features/nurse/safety';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
+import { useDisplay } from '../features/display/DisplayProvider';
+import { speak, stopSpeaking, useScreenReader, useSpeaking } from '../features/speech/speak';
 import { VaultImage } from '../components/VaultImage';
 
 interface Message {
@@ -76,17 +79,31 @@ interface Message {
 export default function ChatScreen() {
   const db = useSQLiteContext();
   const { t, lang, setLang } = useI18n();
+  const display = useDisplay();
   const ui: ActionUi = {
     navigate: (to) => router.push(to as unknown as Href),
     openAttach: () => setSheetOpen(true),
     setLang,
     lang,
+    display: {
+      textStep: display.textStep,
+      look: display.look,
+      readAloud: display.readAloud,
+      setTextStep: display.setTextStep,
+      setLook: display.setLook,
+      setReadAloud: display.setReadAloud,
+    },
   };
   // A card waiting for a field the user is typing now ("Koje je pitanje?").
-  const [awaiting, setAwaiting] = useState<{ messageId: string; text: string; needsText: boolean } | null>(null);
+  const [awaiting, setAwaiting] = useKept<{ messageId: string; text: string; needsText: boolean } | null>('chat.awaiting', null);
   const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState('');
   const listRef = useRef<FlatList<Message>>(null);
+  // Drawn again (a new look or text size): open at the latest message, once the list has its rows.
+  useEffect(() => {
+    const timers = [150, 500, 1000].map((ms) => setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), ms));
+    return () => timers.forEach(clearTimeout);
+  }, []);
 
   // While typing, the latest messages stay in view right above the composer.
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -104,20 +121,24 @@ export default function ChatScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const { upload, busy, progress } = useDocumentUpload();
   // TODO(phase 1): load and save messages in the encrypted database.
-  const [messages, setMessages] = useState<Message[]>([{ id: 'greeting', author: 'nurse', body: t('nurseGreeting') }]);
+  const [messages, setMessages] = useKept<Message[]>('chat.messages', [{ id: 'greeting', author: 'nurse', body: t('nurseGreeting') }]);
+  const screenReader = useScreenReader();
+  const speaking = useSpeaking();
   // Mila's answer is read out by TalkBack without moving focus away from the message box (WCAG 4.1.3).
-  const announced = useRef('greeting');
   useEffect(() => {
     const last = messages[messages.length - 1];
-    if (!last || last.id === announced.current || last.author !== 'nurse') return;
-    announced.current = last.id;
+    if (!last || last.id === readKept('chat.announced', 'greeting') || last.author !== 'nurse') return;
+    writeKept('chat.announced', last.id);
     const text = last.body || (last.offer ? t('offer.waiting') : last.action ? t('act.checkCard') : '');
-    if (text) AccessibilityInfo.announceForAccessibility(text);
-  }, [messages, t]);
+    if (!text) return;
+    // "Čitaj Miline odgovore naglas" reads it with the phone's voice; with TalkBack on, TalkBack does.
+    if (display.readAloud && !screenReader && last.id !== 'greeting') speak(last.id, text, lang, display.readRate);
+    else AccessibilityInfo.announceForAccessibility(text);
+  }, [messages, t, display.readAloud, display.readRate, screenReader, lang]);
 
   // Opened from a medicine reminder: the reminder comes into the chat, once per reminder.
   const params = useLocalSearchParams<{ reminder?: string }>();
-  const [shownReminder, setShownReminder] = useState<string | undefined>(undefined);
+  const [shownReminder, setShownReminder] = useKept<string | undefined>('chat.reminder', undefined);
   if (params.reminder && params.reminder !== shownReminder) {
     setShownReminder(params.reminder);
     const [date, time, ids] = params.reminder.split('|');
@@ -219,7 +240,7 @@ export default function ChatScreen() {
       );
     }
     const linked = pieces.some((p) => p.href);
-    return (
+    const text = (
       <Text style={[styles.bubbleText, linked ? styles.linkedText : null]}>
         {pieces.map((p, i) =>
           p.href ? (
@@ -237,6 +258,22 @@ export default function ChatScreen() {
           ),
         )}
       </Text>
+    );
+    if (item.author !== 'nurse' || !item.body) return text;
+    const reading = speaking === item.id;
+    return (
+      <>
+        {text}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={reading ? t('chat.readStop') : t('chat.read')}
+          onPress={() => (reading ? stopSpeaking() : speak(item.id, item.body, lang, display.readRate))}
+          style={({ pressed }) => [styles.readButton, pressed && styles.readPressed]}
+        >
+          <Icon name={reading ? 'stop' : 'speaker'} size={22} color={theme.color.primary} />
+          <Text style={styles.readText}>{reading ? t('chat.readStop') : t('chat.read')}</Text>
+        </Pressable>
+      </>
     );
   }
 
@@ -418,6 +455,7 @@ export default function ChatScreen() {
             return (
               <View style={[bubbleStyle, styles.card, styles.wide]}>
                 <ActionCard
+                  keepKey={item.id}
                   active={item.id === lastActionId}
                   request={request}
                   data={data}
@@ -539,7 +577,10 @@ export default function ChatScreen() {
             accessibilityLabel={dictation.state === 'recording' ? t('mic.stop') : t('voice')}
             accessibilityState={{ busy: dictation.state === 'download' || dictation.state === 'transcribe' }}
             disabled={dictation.state === 'download' || dictation.state === 'transcribe'}
-            onPress={dictation.toggle}
+            onPress={() => {
+              stopSpeaking();
+              dictation.toggle();
+            }}
             style={[styles.mic, dictation.state === 'recording' && styles.micOn]}
           >
             <Icon name={dictation.state === 'recording' ? 'stop' : 'mic'} size={26} color={theme.color.onPrimary} />
@@ -555,7 +596,7 @@ function mmss(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   quote: { fontStyle: 'italic' },
   underline: { textDecorationLine: 'underline' },
@@ -569,7 +610,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space.md,
     paddingVertical: 10,
     backgroundColor: theme.color.surface,
-    borderTopWidth: 1,
+    borderTopWidth: theme.stroke,
     borderTopColor: theme.color.border,
   },
   dictationText: { flex: 1, fontSize: 16, fontWeight: '700', color: theme.color.text },
@@ -579,10 +620,32 @@ const styles = StyleSheet.create({
   nurse: {
     alignSelf: 'flex-start',
     backgroundColor: theme.color.nurseBubble,
+    borderWidth: theme.look === 'standard' ? 0 : theme.stroke,
+    borderColor: theme.color.border,
     borderRadius: 20,
     borderBottomLeftRadius: 6,
   },
-  user: { alignSelf: 'flex-end', backgroundColor: theme.color.userBubble, borderRadius: 20, borderBottomRightRadius: 6 },
+  user: {
+    alignSelf: 'flex-end',
+    backgroundColor: theme.color.userBubble,
+    borderRadius: 20,
+    borderBottomRightRadius: 6,
+    borderWidth: theme.look === 'contrast' ? theme.stroke : 0,
+    borderColor: theme.color.border,
+  },
+  readButton: {
+    minHeight: theme.touchMin,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+    marginLeft: -8,
+    paddingHorizontal: 8,
+    borderRadius: theme.radii.chip,
+  },
+  readPressed: { backgroundColor: theme.color.tabActiveBg },
+  readText: { ...theme.type.small, fontWeight: '800', color: theme.color.primary },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
   thumb: { width: 200, height: 150, borderRadius: theme.radii.thumb, marginBottom: theme.space.sm },
   bubbleText: { ...theme.type.body, color: theme.color.text },
@@ -609,7 +672,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space.gap,
     paddingTop: 10,
     backgroundColor: theme.color.surface,
-    borderTopWidth: 1,
+    borderTopWidth: theme.stroke,
     borderTopColor: theme.color.border,
   },
   input: {
@@ -619,7 +682,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     paddingHorizontal: theme.space.md,
     borderRadius: 24,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     backgroundColor: theme.color.background,
     color: theme.color.text,
@@ -641,4 +704,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primary: { backgroundColor: theme.color.primary, borderColor: theme.color.primary },
-});
+}));

@@ -13,6 +13,7 @@ import { rescheduleReminders, markTakenFromReminder, snoozeReminder, SNOOZE_MINU
 import { I18nProvider, useI18n } from '../i18n/I18nProvider';
 import { theme } from '../theme';
 import { FileVault } from '../components/FileVault';
+import { DisplayProvider, Redraw, useDisplay } from '../features/display/DisplayProvider';
 
 function MenuButton() {
   const { t } = useI18n();
@@ -53,8 +54,8 @@ function BackToChat() {
 /** The calm chat header: Mila's initial, her name and role, the Amiva mark. */
 function MilaTitle() {
   const { t } = useI18n();
-  // With big phone letters the bar keeps one line: the name, without the subtitle.
-  const big = useWindowDimensions().fontScale > 1.3;
+  // With big letters (the phone's and the app's) the bar keeps one line: the name, without the subtitle.
+  const big = useWindowDimensions().fontScale * theme.textScale > 1.3;
   return (
     <View
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
@@ -88,7 +89,7 @@ function MilaTitle() {
 }
 
 function ChatHeaderRight() {
-  const big = useWindowDimensions().fontScale > 1.3;
+  const big = useWindowDimensions().fontScale * theme.textScale > 1.3;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       {big ? null : <AmivaMark size={28} />}
@@ -193,6 +194,7 @@ function AppStack() {
       <Stack.Screen name="questions" options={top(t('section.questions'))} />
       <Stack.Screen name="settings" options={top(t('section.settings'))} />
       <Stack.Screen name="privacy" options={inner(t('section.privacy'))} />
+      <Stack.Screen name="display" options={inner(t('section.display'))} />
       <Stack.Screen name="language" options={inner(t('section.language'))} />
       <Stack.Screen name="alarms" options={inner(t('section.alarms'))} />
       <Stack.Screen name="calendar" options={inner(t('section.calendar'))} />
@@ -206,15 +208,25 @@ function AppStack() {
   );
 }
 
+/** Light status bar icons on the dark look. */
+function Bar() {
+  const { drawKey } = useDisplay();
+  return <StatusBar style={drawKey.startsWith('dark') ? 'light' : 'dark'} />;
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <SQLiteProvider databaseName={DB_NAME} onInit={initDatabase}>
         <I18nProvider>
-          <StatusBar style="dark" />
-          <AppStack />
-          <Reminders />
-          <FileVault />
+          <DisplayProvider>
+            <Bar />
+            <Redraw>
+              <AppStack />
+            </Redraw>
+            <Reminders />
+            <FileVault />
+          </DisplayProvider>
         </I18nProvider>
       </SQLiteProvider>
     </SafeAreaProvider>

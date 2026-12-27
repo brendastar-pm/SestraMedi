@@ -61,6 +61,9 @@ export type ActionId =
   | 'privacy.deleteModel'
   | 'privacy.deleteAll'
   | 'language.set'
+  | 'display.textSize'
+  | 'display.look'
+  | 'display.readAloud'
   | 'open.page';
 
 /** One dose: a medicine and its planned time ('' for "some time that day"). */
@@ -105,6 +108,10 @@ export interface Params {
   minutes?: number;
   institution?: string;
   approx?: boolean;
+  /** Veličina slova: a step 0–3, or one step up (+1) or down (-1). */
+  textStep?: number;
+  textDelta?: 1 | -1;
+  look?: 'standard' | 'contrast' | 'dark' | 'system';
 }
 
 export type ParamName = keyof Params;
@@ -481,6 +488,33 @@ export const ACTIONS: ActionSpec[] = [
     example: { sr: '„Prebaci na engleski“', en: '“Switch to Serbian”' },
   }),
   A({
+    id: 'display.textSize',
+    page: 'settings',
+    danger: 'normal',
+    needs: [],
+    covers: ['setTextStep'],
+    title: { sr: 'Veličina slova', en: 'Text size' },
+    example: { sr: '„Povećaj slova“, „Najveća slova“', en: '“Bigger text”, “Largest text”' },
+  }),
+  A({
+    id: 'display.look',
+    page: 'settings',
+    danger: 'normal',
+    needs: ['look'],
+    covers: ['setLook'],
+    title: { sr: 'Izgled: jak kontrast ili tamni', en: 'Look: high contrast or dark' },
+    example: { sr: '„Uključi jak kontrast“, „Tamni režim“', en: '“High contrast”, “Dark mode”' },
+  }),
+  A({
+    id: 'display.readAloud',
+    page: 'settings',
+    danger: 'normal',
+    needs: ['on'],
+    covers: ['setReadAloud', 'setReadRate'],
+    title: { sr: 'Čitanje odgovora naglas', en: 'Reading replies aloud' },
+    example: { sr: '„Čitaj mi naglas“, „Nemoj da čitaš naglas“', en: '“Read aloud to me”, “Stop reading aloud”' },
+  }),
+  A({
     id: 'open.page',
     page: 'settings',
     danger: 'normal',
@@ -612,6 +646,21 @@ export function confirmText(id: ActionId, p: Params, lang: Lang): string {
         : 'Shall I remove from the calendar every appointment Amiva wrote, and turn writing off?';
     case 'calendar.settings':
       return sr ? 'Otvaram podešavanje Google kalendara.' : 'Opening the Google Calendar settings.';
+    case 'display.textSize': {
+      const names = sr ? ['normalna', 'veća', 'velika', 'najveća'] : ['normal', 'larger', 'large', 'largest'];
+      if (p.textStep !== undefined) return sr ? `Da slova budu ${names[p.textStep]}?` : `Make the text ${names[p.textStep]}?`;
+      return p.textDelta === -1 ? (sr ? 'Da smanjim slova za jedan korak?' : 'Make the text one step smaller?') : sr ? 'Da povećam slova za jedan korak?' : 'Make the text one step bigger?';
+    }
+    case 'display.look': {
+      const names = sr
+        ? { standard: 'standardni', contrast: 'jak kontrast', dark: 'tamni', system: 'kao na telefonu' }
+        : { standard: 'standard', contrast: 'high contrast', dark: 'dark', system: 'same as the phone' };
+      return sr ? `Da prebacim izgled na: ${names[p.look ?? 'standard']}?` : `Switch the look to: ${names[p.look ?? 'standard']}?`;
+    }
+    case 'display.readAloud':
+      return p.on === false
+        ? sr ? 'Da Mila više ne čita odgovore naglas?' : 'Stop Mila reading replies aloud?'
+        : sr ? 'Da Mila čita svoje odgovore naglas, glasom sa telefona?' : 'Shall Mila read her replies aloud, with the phone’s voice?';
     case 'med.prescribed':
       return p.prescribed
         ? sr

@@ -139,6 +139,19 @@ const ICONS = {
     </>
   ),
   close: <Path d="M6 6l12 12M18 6L6 18" />,
+  speaker: (
+    <>
+      <Path d="M4 9h4l5-4v14l-5-4H4z" />
+      <Path d="M16.5 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13" />
+    </>
+  ),
+  textSize: <Path d="M3 19l5-13 5 13M4.8 14.5h6.4M14 19l3.5-9 3.5 9M15.2 16h4.6" />,
+  contrast: (
+    <>
+      <Circle cx="12" cy="12" r="9" />
+      <Path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof ICONS;

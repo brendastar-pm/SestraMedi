@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '../../components/ui/Text';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 
 const SECTIONS = ['schedule', 'appointments', 'medications', 'reports', 'documents'] as const;
 
@@ -21,7 +21,7 @@ export default function SectionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: { flex: 1, padding: theme.space.lg },
   text: { fontSize: theme.font.body, color: theme.color.textMuted },
-});
+}));

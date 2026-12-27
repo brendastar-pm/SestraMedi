@@ -15,7 +15,7 @@ import {
 } from '../features/privacy/consent';
 import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 /** GDPR privacy center: consents (art. 7, 9), access, export, retention, log, erasure. */
 export default function PrivacyScreen() {
@@ -98,7 +98,7 @@ export default function PrivacyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.sm },
   intro: { fontSize: theme.font.body, color: theme.color.text, lineHeight: 28 },
   heading: { fontSize: theme.font.title, fontWeight: '600', color: theme.color.text, marginTop: theme.space.lg },
@@ -114,5 +114,5 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.surface,
   },
   label: { flex: 1, fontSize: theme.font.body, color: theme.color.text },
-  danger: { borderWidth: 1, borderColor: theme.color.danger },
-});
+  danger: { borderWidth: theme.stroke, borderColor: theme.color.danger },
+}));

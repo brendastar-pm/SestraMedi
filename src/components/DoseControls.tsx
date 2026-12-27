@@ -11,7 +11,7 @@ import { setVisitStatus, type Appointment } from '../features/appointments/store
 import { defaultTakenAt, doseState, findMark, visitMarks, type DoseLogEntry, type VisitMark } from '../features/therapy/adherence';
 import { markDose, unmarkDose } from '../features/therapy/doses';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 /** The day shown on "Danas", what is written down for it, and how to load it again. */
 export const DayLog = createContext<{ date: string; log: DoseLogEntry[]; reload: () => void } | null>(null);
@@ -172,9 +172,9 @@ export function VisitControls({ a, onChange }: { a: Appointment; onChange: () =>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: { gap: theme.space.xs, paddingTop: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: theme.space.md, rowGap: theme.space.xs, paddingTop: 4 },
   link: { minHeight: theme.touchMin, justifyContent: 'center' },
   linkText: { ...theme.type.strong, color: theme.color.primary, textDecorationLine: 'underline' },
-});
+}));

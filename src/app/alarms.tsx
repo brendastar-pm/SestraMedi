@@ -8,7 +8,7 @@ import { Text } from '../components/ui/Text';
 import { alarmStatus, enableReminders, remindersEnabled, testAlarm } from '../features/therapy/notify';
 import { useI18n } from '../i18n/I18nProvider';
 import type { StringKey } from '../i18n/strings';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 const PACKAGE = 'com.sestramedi.app';
 
@@ -134,7 +134,7 @@ export default function AlarmsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.gap, paddingBottom: theme.space.xl },
   title: { ...theme.type.display, color: theme.color.text },
   card: { backgroundColor: theme.color.surface, borderRadius: theme.radii.card, padding: theme.space.md, gap: theme.space.sm },
@@ -142,4 +142,4 @@ const styles = StyleSheet.create({
   body: { ...theme.type.body, color: theme.color.text },
   muted: { ...theme.type.small, fontWeight: '400', color: theme.color.textMuted },
   step: { gap: theme.space.xs, paddingTop: theme.space.xs },
-});
+}));

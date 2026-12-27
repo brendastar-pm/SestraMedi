@@ -1,5 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { readKept, useKept, writeKept } from './useKept';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from './ui/Icon';
 import { Text } from './ui/Text';
@@ -8,7 +9,7 @@ import { actionById, confirmText, secondConfirm, type ActionId, type ParamName, 
 import { DELAY_SECONDS, logAction, runAction, setLogStatus, UNDO_SECONDS, type ActionUi, type Done } from '../features/actions/run';
 import type { MilaData } from '../features/nurse/answer';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 export interface ActionRequest {
   id: ActionId;
@@ -37,7 +38,10 @@ export function ActionCard({
   ui,
   onAnswered,
   active = true,
+  keepKey,
 }: {
+  /** Remembers the card's answer when the screens are drawn again. */
+  keepKey?: string;
   /** False once a newer request came: an unanswered card then counts as cancelled. */
   active?: boolean;
   request: ActionRequest;
@@ -48,21 +52,21 @@ export function ActionCard({
 }) {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
-  const [req, setReq] = useState(request);
-  const [state, setState] = useState<State>({ s: 'ask' });
-  const logId = useRef<number | null>(null);
+  const [req, setReq] = useKept(keepKey && `card.req.${keepKey}`, request);
+  const [state, setState] = useKept<State>(keepKey && `card.state.${keepKey}`, { s: 'ask' });
+  const logId = useRef<number | null>(keepKey ? readKept<number | null>(`card.log.${keepKey}`, null) : null);
   const spec = actionById(req.id);
 
   // Opening a screen is not a change: it happens at once.
   const opened = useRef(false);
   useEffect(() => {
-    if (spec.opensScreen && !req.missing.length && !opened.current) {
+    if (spec.opensScreen && !req.missing.length && !opened.current && state.s === 'ask') {
       opened.current = true;
       runAction(db, req.id, req.params, ui, data).catch((e) => console.warn('Opening failed', e));
       setState({ s: 'done', summary: confirmText(req.id, req.params, lang), left: 0 });
       onAnswered?.();
     }
-  }, [db, req, spec.opensScreen, ui, data, lang, onAnswered]);
+  }, [db, req, spec.opensScreen, ui, data, lang, onAnswered, state.s, setState]);
 
   // One timer each, not a ticking counter: a number changing every second would be read out by
   // TalkBack again and again. The wait before a delayed action, then how long "Poništi" stays.
@@ -83,6 +87,7 @@ export function ActionCard({
     try {
       const done: Done = await runAction(db, req.id, req.params, ui, data);
       logId.current = await logAction(db, req.id, req.params, done.summary, 'done');
+      if (keepKey) writeKept(`card.log.${keepKey}`, logId.current);
       setState({ s: 'done', summary: done.summary, left: done.undo ? UNDO_SECONDS : 0, undo: done.undo });
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
@@ -258,7 +263,7 @@ function Btn({ label, primary, onPress, hint }: { label: string; primary?: boole
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: { gap: theme.space.sm },
   warn: { borderLeftWidth: 4, borderLeftColor: theme.color.danger, paddingLeft: theme.space.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.space.sm },
@@ -277,4 +282,4 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: theme.color.primary, borderColor: theme.color.primary },
   buttonText: { fontSize: 18, color: theme.color.text, fontWeight: '800' },
   primaryText: { color: theme.color.onPrimary },
-});
+}));

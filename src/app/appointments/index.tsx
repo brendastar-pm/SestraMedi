@@ -26,7 +26,7 @@ import { openMaps } from '../../components/openMaps';
 import { questionsForVisit } from '../../features/questions/auto';
 import { listQuestions, syncProposedQuestions, type Question } from '../../features/questions/store';
 import { useI18n } from '../../i18n/I18nProvider';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 
 function todayIso(): string {
   const d = new Date();
@@ -292,7 +292,7 @@ export default function AppointmentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.sm, paddingBottom: theme.space.lg * 2 },
   note: { fontSize: theme.font.small, color: theme.color.textMuted },
   heading: { fontSize: theme.font.title, fontWeight: '700', color: theme.color.text, marginTop: theme.space.md },
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm },
   input: {
     minHeight: theme.touch,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     borderRadius: 12,
     paddingHorizontal: theme.space.sm,
@@ -350,4 +350,4 @@ const styles = StyleSheet.create({
   smallText: { fontSize: theme.font.small, color: theme.color.primary, fontWeight: '600' },
   primary: { backgroundColor: theme.color.primary },
   primaryText: { color: theme.color.onPrimary },
-});
+}));

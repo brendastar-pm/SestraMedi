@@ -6,7 +6,7 @@ import { specialtyByKey } from '../features/appointments/parse';
 import { genitive, reminderText } from '../features/therapy/prescribing';
 import type { TherapyItem } from '../features/therapy/store';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 /** Medicines a specialist recommended that the GP has not prescribed yet. */
 export function pendingPrescriptions(items: TherapyItem[]): TherapyItem[] {
@@ -47,7 +47,7 @@ export function GpReminder({ items }: { items: TherapyItem[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: { padding: theme.space.md, borderRadius: theme.radii.card, backgroundColor: theme.color.attentionBg, gap: 6 },
   row: { flexDirection: 'row', gap: theme.space.sm, alignItems: 'flex-start' },
   text: { flex: 1, ...theme.type.body, color: theme.color.attentionText },
@@ -55,4 +55,4 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.space.md },
   link: { minHeight: theme.touchMin, justifyContent: 'center' },
   linkText: { ...theme.type.strong, color: theme.color.primary, textDecorationLine: 'underline' },
-});
+}));

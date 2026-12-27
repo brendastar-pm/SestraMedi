@@ -16,7 +16,7 @@ import {
 } from '../../features/therapy/store';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/strings';
-import { theme } from '../../theme';
+import { theme, themed } from '../../theme';
 import { KeyboardSafe } from '../../components/KeyboardSafe';
 import { Badge } from '../../components/ui/Badge';
 import { Button as UiButton } from '../../components/ui/Button';
@@ -251,7 +251,7 @@ function Button(props: { label: string; onPress: () => void; secondary?: boolean
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   gpBox: { gap: theme.space.sm, padding: theme.space.md, borderRadius: theme.radii.card, backgroundColor: theme.color.surface },
   gpText: { ...theme.type.body, color: theme.color.text },
   page: { padding: theme.space.md, gap: theme.space.md, paddingBottom: theme.space.lg * 2 },
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
     minWidth: theme.touch,
     minHeight: theme.touch,
     borderRadius: theme.radius,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     alignItems: 'center',
     justifyContent: 'center',
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   link: { fontSize: theme.font.body, color: theme.color.primary, textDecorationLine: 'underline' },
   input: {
     minHeight: theme.touch,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     borderRadius: 12,
     paddingHorizontal: theme.space.md,
@@ -320,8 +320,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: theme.space.md,
   },
-  buttonSecondary: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.primary },
+  buttonSecondary: { backgroundColor: theme.color.surface, borderWidth: theme.stroke, borderColor: theme.color.primary },
   buttonText: { fontSize: theme.font.body, color: theme.color.onPrimary, fontWeight: '600' },
   buttonSecondaryText: { color: theme.color.primary },
   disabled: { opacity: 0.4 },
-});
+}));

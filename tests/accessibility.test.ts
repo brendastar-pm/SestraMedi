@@ -7,9 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { theme } from '../src/theme.ts';
-
-const c = theme.color;
+import { PALETTES, theme, type Palette } from '../src/theme.ts';
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -22,45 +20,53 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const BACKGROUNDS = {
-  background: c.background,
-  surface: c.surface,
-  userBubble: c.userBubble,
-  neutralBg: c.neutralBg,
-  tabActiveBg: c.tabActiveBg,
-  attentionBg: c.attentionBg,
-  successBg: c.successBg,
-  errorBg: c.errorBg,
-};
+function backgrounds(c: Palette) {
+  return {
+    background: c.background,
+    surface: c.surface,
+    userBubble: c.userBubble,
+    neutralBg: c.neutralBg,
+    tabActiveBg: c.tabActiveBg,
+    attentionBg: c.attentionBg,
+    successBg: c.successBg,
+    errorBg: c.errorBg,
+    infoBg: c.infoBg,
+  };
+}
 
-test('text and muted text: 7:1 on every background (AAA 1.4.6)', () => {
-  for (const [name, bg] of Object.entries(BACKGROUNDS)) {
-    assert.ok(contrast(c.text, bg) >= 7, `text on ${name}`);
-    assert.ok(contrast(c.textMuted, bg) >= 7, `textMuted on ${name}: ${contrast(c.textMuted, bg).toFixed(2)}`);
-  }
-});
+for (const [look, c] of Object.entries(PALETTES) as [string, Palette][]) {
+  test(`${look}: text and muted text: 7:1 on every background (AAA 1.4.6)`, () => {
+    for (const [name, bg] of Object.entries(backgrounds(c))) {
+      assert.ok(contrast(c.text, bg) >= 7, `text on ${name}`);
+      assert.ok(contrast(c.textMuted, bg) >= 7, `textMuted on ${name}: ${contrast(c.textMuted, bg).toFixed(2)}`);
+    }
+  });
 
-test('buttons, links and status words: 7:1 (AAA 1.4.6)', () => {
-  const pairs: [string, string, string][] = [
-    ['onPrimary on primary', c.onPrimary, c.primary],
-    ['primary link on surface', c.primary, c.surface],
-    ['primary link on background', c.primary, c.background],
-    ['successText on successBg', c.successText, c.successBg],
-    ['attentionText on attentionBg', c.attentionText, c.attentionBg],
-    ['attentionText on attentionSoft', c.attentionText, c.attentionSoft],
-    ['infoText on infoBg', c.infoText, c.infoBg],
-    ['danger on surface', c.danger, c.surface],
-    ['danger on errorBg', c.danger, c.errorBg],
-  ];
-  for (const [name, fg, bg] of pairs) assert.ok(contrast(fg, bg) >= 7, `${name}: ${contrast(fg, bg).toFixed(2)}`);
-});
+  test(`${look}: buttons, links and status words: 7:1 (AAA 1.4.6)`, () => {
+    const pairs: [string, string, string][] = [
+      ['onPrimary on primary', c.onPrimary, c.primary],
+      ['primary link on surface', c.primary, c.surface],
+      ['primary link on background', c.primary, c.background],
+      ['successText on successBg', c.successText, c.successBg],
+      ['attentionText on attentionBg', c.attentionText, c.attentionBg],
+      ['attentionText on attentionSoft', c.attentionText, c.attentionSoft],
+      ['infoText on infoBg', c.infoText, c.infoBg],
+      ['danger on surface', c.danger, c.surface],
+      ['danger on errorBg', c.danger, c.errorBg],
+    ];
+    for (const [name, fg, bg] of pairs) assert.ok(contrast(fg, bg) >= 7, `${name}: ${contrast(fg, bg).toFixed(2)}`);
+  });
 
-test('field edges and meaningful icons: 3:1 (1.4.11)', () => {
-  for (const [name, bg] of Object.entries({ surface: c.surface, background: c.background, neutralBg: c.neutralBg }))
-    assert.ok(contrast(c.inputBorder, bg) >= 3, `inputBorder on ${name}`);
-  assert.ok(contrast(c.success, c.surface) >= 3, 'success icon');
-  assert.ok(contrast(c.info, c.surface) >= 3, 'info icon');
-});
+  test(`${look}: field edges and meaningful icons: 3:1 (1.4.11)`, () => {
+    for (const [name, bg] of Object.entries({ surface: c.surface, background: c.background, neutralBg: c.neutralBg }))
+      assert.ok(contrast(c.inputBorder, bg) >= 3, `inputBorder on ${name}`);
+    assert.ok(contrast(c.success, c.surface) >= 3, 'success icon');
+    assert.ok(contrast(c.info, c.surface) >= 3, 'info icon');
+    assert.ok(contrast(c.attention, c.surface) >= 3 || look === 'standard', 'attention frame');
+    assert.ok(contrast(c.infoText, c.surface) >= 7, 'infoText on surface');
+    if (look === 'contrast') assert.ok(contrast(c.border, c.surface) >= 3, 'card edges show in Jak kontrast');
+  });
+}
 
 test('text sizes: nothing under 14, body 18 (design rule for 60+)', () => {
   for (const [name, t] of Object.entries(theme.type)) assert.ok(t.fontSize >= 14, name);

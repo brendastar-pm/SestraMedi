@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
+import { useKept } from './useKept';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from './ui/Icon';
 import { Text } from './ui/Text';
@@ -9,15 +10,16 @@ import { findMark } from '../features/therapy/adherence';
 import { listDoseLog } from '../features/therapy/doses';
 import { listTherapy } from '../features/therapy/store';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 /** A medicine reminder in the chat: what to take at that time, "Popila sam" and "Kasnije". */
 export function DoseReminderCard({ dose }: { dose: DoseData }) {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
   const [names, setNames] = useState<string[]>([]);
-  const [state, setState] = useState<'ask' | 'later' | 'taken' | 'snoozed'>('ask');
-  const [snoozedFor, setSnoozedFor] = useState(0);
+  const k = `dose.${dose.date}.${dose.time}.${dose.itemIds.join(',')}`;
+  const [state, setState] = useKept<'ask' | 'later' | 'taken' | 'snoozed'>(`${k}.state`, 'ask');
+  const [snoozedFor, setSnoozedFor] = useKept(`${k}.snoozed`, 0);
 
   useEffect(() => {
     Promise.all([listTherapy(db), listDoseLog(db, dose.date)])
@@ -31,7 +33,7 @@ export function DoseReminderCard({ dose }: { dose: DoseData }) {
           setState('taken');
       })
       .catch((e) => console.warn('Loading the reminder failed', e));
-  }, [db, dose]);
+  }, [db, dose, setState]);
 
   const snooze = async (minutes: number) => {
     await snoozeReminder(
@@ -98,7 +100,7 @@ export function DoseReminderCard({ dose }: { dose: DoseData }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: { gap: 6 },
   title: { ...theme.type.strong, color: theme.color.text },
   text: { ...theme.type.body, color: theme.color.text },
@@ -117,4 +119,4 @@ const styles = StyleSheet.create({
   buttonText: { ...theme.type.strong, color: theme.color.primary },
   link: { minHeight: theme.touchMin, justifyContent: 'center' },
   linkText: { color: theme.color.primary, textDecorationLine: 'underline' },
-});
+}));

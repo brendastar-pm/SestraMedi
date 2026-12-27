@@ -1,5 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
+import { useKept } from './useKept';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from './ui/Icon';
 import { Text, TextInput } from './ui/Text';
@@ -9,7 +10,7 @@ import { addTherapyItems, offerAgain, removeTherapyImport } from '../features/th
 import { rescheduleReminders } from '../features/therapy/notify';
 import { specialtyByKey } from '../features/appointments/parse';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 type Item = OfferItem & { on: boolean; edited?: boolean };
 type State = { s: 'ask' } | { s: 'done'; ids: number[]; n: number; log: number; undo: boolean } | { s: 'undone' } | { s: 'later' };
@@ -30,9 +31,10 @@ export function TherapyOfferCard({
 }) {
   const db = useSQLiteContext();
   const { t, lang } = useI18n();
-  const [items, setItems] = useState<Item[]>(() => offer.items.map((i) => ({ ...i, on: !i.listed })));
-  const [editing, setEditing] = useState(false);
-  const [state, setState] = useState<State>({ s: 'ask' });
+  const k = `offer.${offer.documentId}`;
+  const [items, setItems] = useKept<Item[]>(`${k}.items`, () => offer.items.map((i) => ({ ...i, on: !i.listed })));
+  const [editing, setEditing] = useKept(`${k}.editing`, false);
+  const [state, setState] = useKept<State>(`${k}.state`, { s: 'ask' });
   const [hint, setHint] = useState(false);
 
   useEffect(() => {
@@ -166,7 +168,7 @@ function Btn({ label, primary, onPress, hint }: { label: string; primary?: boole
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: { gap: theme.space.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.space.sm },
   flex: { flex: 1 },
@@ -176,7 +178,7 @@ const styles = StyleSheet.create({
   note: { ...theme.type.body, color: theme.color.textMuted, paddingLeft: 52 },
   label: { ...theme.type.body, color: theme.color.textMuted },
   heading: { ...theme.type.label, color: theme.color.textMuted },
-  item: { gap: 4, paddingVertical: theme.space.sm, borderTopWidth: 1, borderTopColor: theme.color.border },
+  item: { gap: 4, paddingVertical: theme.space.sm, borderTopWidth: theme.stroke, borderTopColor: theme.color.border },
   check: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm, minHeight: theme.touch },
   box: {
     width: 40,
@@ -192,7 +194,7 @@ const styles = StyleSheet.create({
   fields: { gap: theme.space.sm, paddingLeft: 52 },
   input: {
     minHeight: theme.touch,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     borderRadius: 12,
     paddingHorizontal: theme.space.md,
@@ -211,4 +213,4 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: theme.color.primary, borderColor: theme.color.primary },
   buttonText: { fontSize: 18, color: theme.color.text, fontWeight: '800' },
   primaryText: { color: theme.color.onPrimary },
-});
+}));

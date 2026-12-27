@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/ui/Text';
 import { useI18n } from '../i18n/I18nProvider';
 import type { Lang } from '../i18n/strings';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 
 const OPTIONS: { lang: Lang; label: string }[] = [
   { lang: 'sr', label: 'Srpski (latinica)' },
@@ -32,7 +32,7 @@ export default function LanguageScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   list: { padding: theme.space.md, gap: theme.space.sm },
   item: {
     minHeight: theme.touch + 8,
@@ -45,4 +45,4 @@ const styles = StyleSheet.create({
   },
   selected: { borderColor: theme.color.primary },
   label: { fontSize: theme.font.body, color: theme.color.text },
-});
+}));

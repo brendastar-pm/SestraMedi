@@ -20,7 +20,7 @@ import {
 } from '../features/reports/labs';
 import { latestMetrics } from '../features/reports/metrics';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 import { VaultImage } from '../components/VaultImage';
 
 interface Row extends ResultEntry {
@@ -273,7 +273,7 @@ function Trend({ series }: { series: ReturnType<typeof seriesFor> }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.sm, paddingBottom: theme.space.lg * 2 },
   note: { fontSize: theme.font.small, color: theme.color.textMuted },
   empty: { fontSize: theme.font.body, color: theme.color.text, marginTop: theme.space.md },
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   thumbImage: { width: 64, height: 80 },
   headText: { flex: 1, minHeight: theme.touchMin, gap: 2 },
   kind: { ...theme.type.strong, color: theme.color.text },
-  valueRow: { borderTopWidth: 1, borderTopColor: theme.color.divider, paddingVertical: 10, gap: 4 },
+  valueRow: { borderTopWidth: theme.stroke, borderTopColor: theme.color.divider, paddingVertical: 10, gap: 4 },
   firstValue: {},
   valueLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.space.sm, flexWrap: 'wrap' },
   valueLabel: { flex: 1, ...theme.type.strong, color: theme.color.text },
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: theme.touch,
     paddingVertical: 8,
-    borderTopWidth: 1,
+    borderTopWidth: theme.stroke,
     borderTopColor: theme.color.divider,
   },
   trPressed: { backgroundColor: theme.color.tabActiveBg },
@@ -346,4 +346,4 @@ const styles = StyleSheet.create({
   flagCell: { justifyContent: 'center' },
   pointDate: { fontSize: 15, color: theme.color.textMuted, width: 104 },
   pointValue: { flex: 1, fontSize: 16, fontWeight: '700', color: theme.color.text },
-});
+}));

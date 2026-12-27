@@ -12,7 +12,7 @@ import { kindLabel } from '../features/documents/parse';
 import { deleteDocument, listDocuments, type StoredDocument } from '../features/documents/store';
 import { progressLabel, useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
 import { useI18n } from '../i18n/I18nProvider';
-import { theme } from '../theme';
+import { theme, themed } from '../theme';
 import { VaultImage } from '../components/VaultImage';
 
 const FILTERS: { value: DocFilter; label: 'docs.all' | 'docs.reports' | 'docs.referrals' | 'docs.prescriptions' }[] = [
@@ -157,7 +157,7 @@ export default function DocumentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   list: { padding: theme.space.md, paddingBottom: theme.space.lg },
   header: { gap: theme.space.gap, marginBottom: theme.space.gap },
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     height: 48,
     paddingHorizontal: theme.space.md,
     borderRadius: 24,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     backgroundColor: theme.color.surface,
   },
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: theme.space.md,
     borderRadius: 20,
-    borderWidth: 1,
+    borderWidth: theme.stroke,
     borderColor: theme.color.border,
     backgroundColor: theme.color.surface,
     justifyContent: 'center',
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   },
   first: { borderTopLeftRadius: theme.radii.card, borderTopRightRadius: theme.radii.card },
   last: { borderBottomLeftRadius: theme.radii.card, borderBottomRightRadius: theme.radii.card },
-  divider: { borderTopWidth: 1, borderTopColor: theme.color.divider },
+  divider: { borderTopWidth: theme.stroke, borderTopColor: theme.color.divider },
   pressed: { opacity: 0.8 },
   tile: {
     width: 44,
@@ -215,4 +215,4 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.background,
   },
   busy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.space.sm, minHeight: theme.touch },
-});
+}));
