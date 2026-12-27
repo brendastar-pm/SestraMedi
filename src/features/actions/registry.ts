@@ -626,8 +626,8 @@ export function confirmText(id: ActionId, p: Params, lang: Lang): string {
         : `Shall I move ${p.medName} to earlier medicines, stopped by the doctor ${day || 'today'}?`;
     case 'med.remove':
       return sr
-        ? `Da uklonim ${p.medName} sa spiska (${REASON[p.reason!].sr})? Ostaje sačuvan i može da se vrati.`
-        : `Shall I remove ${p.medName} from the list (${REASON[p.reason!].en})? It is kept and can be put back.`;
+        ? `Da uklonim ${p.medName} sa spiska${p.reason ? ` (${REASON[p.reason].sr})` : ''}? Ostaje sačuvan i može da se vrati.`
+        : `Shall I remove ${p.medName} from the list${p.reason ? ` (${REASON[p.reason].en})` : ''}? It is kept and can be put back.`;
     case 'med.restore':
       return sr ? `Da vratim ${p.medName} u trenutnu terapiju?` : `Shall I put ${p.medName} back in the current therapy?`;
     case 'therapy.fromDocument':

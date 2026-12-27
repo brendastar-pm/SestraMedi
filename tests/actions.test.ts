@@ -113,6 +113,21 @@ test('medicines from a document open the check card, never write directly', () =
   assert.equal(r.params.documentId, 12);
 });
 
+test('Ana’s examples: an appointment on a date; "skloni ... višak je" removes that dose', () => {
+  const a = act('Dodaj termin za kardiologa za 25.12.2026');
+  assert.equal(a.id, 'appointment.add');
+  assert.equal(a.params.date, '2026-12-25');
+  assert.equal(a.params.specialty, 'cardiology');
+  for (const q of ['Skloni lek Tritace u dozi 2.5mg, višak je', 'skloni lek tritace 2,5 mg visak je']) {
+    const r = act(q);
+    assert.equal(r.id, 'med.remove');
+    assert.equal(r.params.medId, 5, q);
+    assert.equal(r.params.reason, 'duplicate', q);
+    assert.deepEqual(r.missing, []);
+  }
+  assert.equal(confirmText('med.remove', { medId: 5, medName: 'Tritace 2.5 mg' }, 'sr'), 'Da uklonim Tritace 2.5 mg sa spiska? Ostaje sačuvan i može da se vrati.');
+});
+
 test('a question about the doses is answered, not done', () => {
   assert.equal(p('Da li sam popila Concor?').kind, 'none');
   assert.equal(p('Koje lekove pijem sutra?').kind, 'none');

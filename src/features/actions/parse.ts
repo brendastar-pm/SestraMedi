@@ -494,7 +494,7 @@ export function parseCommand(text: string, data: ActionData, lang: Lang, now: Da
   if (/\b(vrati|restore|put back)\b/.test(t) && (meds.length || /\b(lek\w*|terapij\w*|medicin\w*)\b/.test(t)) && !/\bpitanj/.test(t))
     return oneMed('med.restore', meds, {}, lang);
   const wrong = /\bpogresn\w*|\bnije tacn\w*|\bwrong(ly)?\b|\bmistake\b/.test(t);
-  const dup = /\bduplikat\w*|\bduplo\b|\bdva puta upisan\w*|\bduplicate\b/.test(t);
+  const dup = /\bduplikat\w*|\bduplo\b|\bdva puta upisan\w*|\bvisak\b|\bsuvis\w*|\bduplicate\b|\bextra\b/.test(t);
   if ((wrong || dup || /\b(obrisi|izbrisi|ukloni|skloni|remove|delete)\b/.test(t)) && (meds.length || /\b(lek|leka|lekove|medicin\w*)\b/.test(t)) && !/\b(pregled|pitanj|dokument|nalaz|slik)/.test(t)) {
     const reason: Params['reason'] | undefined = dup ? 'duplicate' : wrong ? 'wrong' : /\bdrug\w* razlog|\bother\b/.test(t) ? 'other' : undefined;
     const p = oneMed('med.remove', meds, reason ? { reason } : {}, lang);
