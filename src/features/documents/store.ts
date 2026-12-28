@@ -5,6 +5,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import PdfThumbnail from 'react-native-pdf-thumbnail';
 import { deleteRecordingsWhere } from '../questions/recordings';
 import { parseDocument, type DocKind, type ParsedDocument } from './parse';
+import { byDocumentDate } from './filter';
 import { writeSealed } from '../privacy/vault';
 
 /**
@@ -30,6 +31,8 @@ export interface StoredDocument {
   parsed: ParsedDocument;
   text: string;
   createdAt: string;
+  /** Where parsed.date comes from: read from the text, set by the user, or not known. */
+  dateFrom: 'read' | 'user' | 'none';
 }
 
 interface DocumentRow {
@@ -45,6 +48,7 @@ interface DocumentRow {
   preview_path: string | null;
   meta_json: string | null;
   kind_override: string | null;
+  date_override: string | null;
   created_at: string;
 }
 
@@ -172,6 +176,17 @@ function fromRow(r: DocumentRow): StoredDocument {
   const read = parseDocument(text);
   // The kind the user chose ("Uput") wins over the one read from the text.
   const fresh = r.kind_override ? { ...read, kind: r.kind_override as DocKind } : read;
+  const base = text.trim()
+    ? fresh
+    : {
+        ...fresh,
+        kind: (r.kind_override ?? r.kind) as ParsedDocument['kind'],
+        ...(r.issued_on ? { date: r.issued_on } : {}),
+        ...(r.doctor ? { doctor: r.doctor } : {}),
+        ...(r.institution ? { institution: r.institution } : {}),
+      };
+  // The date the user set wins over the one read.
+  const parsed = r.date_override ? { ...base, date: r.date_override } : base;
   return {
     id: r.id,
     filePath: r.file_path,
@@ -180,21 +195,15 @@ function fromRow(r: DocumentRow): StoredDocument {
     previewPath: r.preview_path,
     text: r.extracted_text ?? '',
     createdAt: r.created_at,
-    parsed: text.trim()
-      ? fresh
-      : {
-          ...fresh,
-          kind: (r.kind_override ?? r.kind) as ParsedDocument['kind'],
-          ...(r.issued_on ? { date: r.issued_on } : {}),
-          ...(r.doctor ? { doctor: r.doctor } : {}),
-          ...(r.institution ? { institution: r.institution } : {}),
-        },
+    parsed,
+    dateFrom: r.date_override ? 'user' : parsed.date ? 'read' : 'none',
   };
 }
 
+/** Newest first by the document's own date (see byDocumentDate). */
 export async function listDocuments(db: SQLiteDatabase): Promise<StoredDocument[]> {
   const rows = await db.getAllAsync<DocumentRow>('SELECT * FROM documents ORDER BY id DESC');
-  return rows.map(fromRow);
+  return byDocumentDate(rows.map(fromRow));
 }
 
 export async function getDocument(db: SQLiteDatabase, id: number): Promise<StoredDocument | null> {
@@ -203,6 +212,11 @@ export async function getDocument(db: SQLiteDatabase, id: number): Promise<Store
 }
 
 /** The user's choice of what a document is: "Uput", "Nalaz", … (null: as read from the text). */
+/** The date the document was written, dd.mm.yyyy; null goes back to the date read from it. */
+export async function setDocumentDate(db: SQLiteDatabase, id: number, date: string | null): Promise<void> {
+  await db.runAsync('UPDATE documents SET date_override = ? WHERE id = ?', date, id);
+}
+
 export async function setDocumentKind(db: SQLiteDatabase, id: number, kind: DocKind | null): Promise<void> {
   await db.runAsync('UPDATE documents SET kind_override = ? WHERE id = ?', kind, id);
 }

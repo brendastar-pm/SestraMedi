@@ -179,6 +179,8 @@ const MIGRATIONS: string[] = [
    ALTER TABLE therapy_items ADD COLUMN stopped_on TEXT;
    ALTER TABLE therapy_items ADD COLUMN stop_reason TEXT;
    ALTER TABLE therapy_items ADD COLUMN removed INTEGER NOT NULL DEFAULT 0;`,
+  // 15: the document's date as the user set it (when it could not be read, or was read wrong).
+  `ALTER TABLE documents ADD COLUMN date_override TEXT;`,
 ];
 
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {

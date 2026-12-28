@@ -6,16 +6,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../components/ui/Text';
 import { KindPicker } from '../../components/KindPicker';
+import { DateField } from '../../components/ui/DateField';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { findAuthorSpecialty, findNextVisit } from '../../features/appointments/parse';
 import { appointmentFromDocument, type Appointment } from '../../features/appointments/store';
-import { formatMedicine, kindLabel } from '../../features/documents/parse';
+import { formatMedicine, kindLabel, parseDocument } from '../../features/documents/parse';
 import { findTakenDate, formatResultValue, isResult, resultValues } from '../../features/reports/labs';
 import {
   deleteDocument,
   documentPages,
   getDocument,
+  setDocumentDate,
   setDocumentKind,
   type StoredDocument,
 } from '../../features/documents/store';
@@ -90,10 +92,18 @@ export default function DocumentScreen() {
   const taken = isResult(doc.parsed.kind) ? findTakenDate(doc.text) : undefined;
   const fields: [StringKey, string | undefined][] = [
     ['field.kind', kindLabel(doc.parsed.kind, lang)],
-    ['field.date', doc.parsed.date],
     ['field.doctor', doc.parsed.doctor],
     ['field.institution', doc.parsed.institution],
   ];
+
+  // The date read from the text, to go back to after a wrong one was corrected.
+  const readDate = parseDocument(doc.text).date;
+
+  async function changeDate(d: string | null) {
+    if (!doc) return;
+    await setDocumentDate(db, doc.id, d);
+    setDoc(await getDocument(db, doc.id));
+  }
 
   function confirmDelete() {
     if (!doc) return;
@@ -145,6 +155,17 @@ export default function DocumentScreen() {
             variant="secondary"
             onPress={() => router.push({ pathname: '/referral/edit', params: { docId: String(doc.id) } })}
           />
+        ) : null}
+
+        <Text accessibilityRole="header" style={styles.heading}>{t('doc.dateEdit')}</Text>
+        <DateField
+          label={t('doc.dateAsk')}
+          value={doc.parsed.date ?? ''}
+          onChange={(d) => changeDate(d || null)}
+          hint={doc.dateFrom === 'read' ? t('doc.dateRead') : doc.dateFrom === 'user' ? t('doc.dateUser') : t('doc.dateHint')}
+        />
+        {doc.dateFrom === 'user' && readDate ? (
+          <Button label={`${t('doc.dateReset')} (${readDate}.)`} variant="text" onPress={() => changeDate(null)} />
         ) : null}
 
         {visit ? (

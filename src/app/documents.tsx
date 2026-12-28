@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
@@ -7,7 +7,8 @@ import { Button } from '../components/ui/Button';
 import { ScreenTitle } from '../components/ui/ScreenTitle';
 import { Icon } from '../components/ui/Icon';
 import { Text, TextInput } from '../components/ui/Text';
-import { matchesFilter, matchesSearch, type DocFilter } from '../features/documents/filter';
+import { DOC_FILTERS, matchesFilter, matchesSearch, type DocFilter } from '../features/documents/filter';
+import type { StringKey } from '../i18n/strings';
 import { kindLabel } from '../features/documents/parse';
 import { deleteDocument, listDocuments, type StoredDocument } from '../features/documents/store';
 import { progressLabel, useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
@@ -15,12 +16,14 @@ import { useI18n } from '../i18n/I18nProvider';
 import { theme, themed } from '../theme';
 import { VaultImage } from '../components/VaultImage';
 
-const FILTERS: { value: DocFilter; label: 'docs.all' | 'docs.reports' | 'docs.referrals' | 'docs.prescriptions' }[] = [
-  { value: 'all', label: 'docs.all' },
-  { value: 'reports', label: 'docs.reports' },
-  { value: 'referrals', label: 'docs.referrals' },
-  { value: 'prescriptions', label: 'docs.prescriptions' },
-];
+const FILTER_LABEL: Record<DocFilter, StringKey> = {
+  all: 'docs.all',
+  results: 'docs.results',
+  reports: 'docs.reports',
+  referrals: 'docs.referrals',
+  prescriptions: 'docs.prescriptions',
+  other: 'docs.other',
+};
 
 function capitalize(s: string): string {
   return s ? s[0].toUpperCase() + s.slice(1) : s;
@@ -33,7 +36,16 @@ export default function DocumentsScreen() {
   const [docs, setDocs] = useState<StoredDocument[]>([]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<DocFilter>('all');
+  // "Pokaži izveštaje" (Mila) opens the list with a filter.
+  const params = useLocalSearchParams<{ filter?: string }>();
+  const [filter, setFilter] = useState<DocFilter>(
+    (DOC_FILTERS as string[]).includes(params.filter ?? '') ? (params.filter as DocFilter) : 'all',
+  );
+  const [shownParam, setShownParam] = useState(params.filter);
+  if (params.filter !== shownParam) {
+    setShownParam(params.filter);
+    if ((DOC_FILTERS as string[]).includes(params.filter ?? '')) setFilter(params.filter as DocFilter);
+  }
   const { upload, busy, progress } = useDocumentUpload();
 
   const reload = useCallback(() => {
@@ -88,17 +100,17 @@ export default function DocumentsScreen() {
               />
             </View>
             <View style={styles.chips}>
-              {FILTERS.map((f) => {
-                const on = filter === f.value;
+              {DOC_FILTERS.map((f) => {
+                const on = filter === f;
                 return (
                   <Pressable
-                    key={f.value}
+                    key={f}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
-                    onPress={() => setFilter(f.value)}
+                    onPress={() => setFilter(f)}
                     style={[styles.chip, on && styles.chipOn]}
                   >
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{t(f.label)}</Text>
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{t(FILTER_LABEL[f])}</Text>
                   </Pressable>
                 );
               })}
@@ -134,8 +146,9 @@ export default function DocumentsScreen() {
                 {capitalize(kindLabel(item.parsed.kind, lang))}
               </Text>
               <Text style={styles.meta} numberOfLines={4}>
-                {[item.parsed.doctor, item.parsed.date].filter(Boolean).join(' · ') || item.name}
+                {[item.parsed.date ? `${item.parsed.date}.` : null, item.parsed.doctor].filter(Boolean).join(' · ') || item.name}
               </Text>
+              {item.dateFrom === 'none' ? <Text style={styles.noDate}>{t('docs.noDate')}</Text> : null}
             </View>
             <Icon name="chevron" size={20} color={theme.color.textMuted} />
           </Pressable>
@@ -172,10 +185,11 @@ const styles = themed(() => StyleSheet.create({
     borderColor: theme.color.border,
     backgroundColor: theme.color.surface,
   },
+  noDate: { ...theme.type.small, color: theme.color.attentionText, fontStyle: 'italic' },
   searchInput: { flex: 1, fontSize: 17, color: theme.color.text, paddingVertical: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space.sm },
   chip: {
-    minHeight: 40,
+    minHeight: theme.touchMin,
     paddingHorizontal: theme.space.md,
     borderRadius: 20,
     borderWidth: theme.stroke,
