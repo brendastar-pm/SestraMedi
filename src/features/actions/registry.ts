@@ -53,6 +53,7 @@ export type ActionId =
   | 'question.record'
   | 'document.add'
   | 'document.kind'
+  | 'document.date'
   | 'document.note'
   | 'document.delete'
   | 'referral.add'
@@ -411,6 +412,15 @@ export const ACTIONS: ActionSpec[] = [
     example: { sr: '„Označi poslednji dokument kao uput“', en: '“Mark the last document as a referral”' },
   }),
   A({
+    id: 'document.date',
+    page: 'documents',
+    danger: 'normal',
+    needs: ['documentId', 'date'],
+    covers: ['setDocumentDate'],
+    title: { sr: 'Promeni datum dokumenta', en: 'Change a document’s date' },
+    example: { sr: '„Datum poslednjeg dokumenta je 28.12.2026.“', en: '“The date of the last document is 28.12.2026”' },
+  }),
+  A({
     id: 'document.note',
     page: 'documents',
     danger: 'normal',
@@ -526,6 +536,11 @@ export const ACTIONS: ActionSpec[] = [
   }),
 ];
 
+/** yyyy-mm-dd → dd.mm.yyyy. */
+function dmyOf(iso?: string): string {
+  return iso ? iso.split('-').reverse().join('.') : '';
+}
+
 export function actionById(id: ActionId): ActionSpec {
   const a = ACTIONS.find((x) => x.id === id);
   if (!a) throw new Error(`Unknown action ${id}`);
@@ -535,6 +550,7 @@ export function actionById(id: ActionId): ActionSpec {
 /** Store changes the screens use that are not user actions, with the reason. */
 export const NOT_ACTIONS: Record<string, string> = {
   setSetting: 'internal: remembers small UI choices (e.g. a hint once shown)',
+  saveHistory: 'automatic: keeps the conversation between app starts',
   encryptExistingFiles: 'automatic: runs once when the app starts',
   purgePlain: 'automatic: clears decrypted copies when the app goes to the background',
   keepPlainWhileAway: 'automatic: keeps a file open while another app shows it',
@@ -708,6 +724,8 @@ export function confirmText(id: ActionId, p: Params, lang: Lang): string {
       return sr ? 'Otvaram dodavanje dokumenta.' : 'Opening add a document.';
     case 'document.kind':
       return sr ? `Da označim „${p.documentName}“ kao ${p.kindName}?` : `Shall I mark “${p.documentName}” as ${p.kindName}?`;
+    case 'document.date':
+      return sr ? `Da datum dokumenta „${p.documentName}“ bude ${dmyOf(p.date)}?` : `Shall the date of “${p.documentName}” be ${dmyOf(p.date)}?`;
     case 'document.note':
       return sr ? `Da uz „${p.documentName}“ zapišem: „${p.text}“?` : `Shall I write on “${p.documentName}”: “${p.text}”?`;
     case 'document.delete':

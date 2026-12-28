@@ -22,9 +22,13 @@ import { Icon } from '../components/ui/Icon';
 import { Text, TextInput } from '../components/ui/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AttachSheet } from '../components/AttachSheet';
-import { documentSummary } from '../features/documents/parse';
+import { chatSummary } from '../features/documents/parse';
+import { isLongMessage, LONG_LINES } from '../features/nurse/long';
+import { loadHistory, saveHistory } from '../features/nurse/historyStore';
 import type { DocKind } from '../features/documents/parse';
-import { isReadable, setDocumentKind, type StoredDocument } from '../features/documents/store';
+import { isReadable, setDocumentDate, setDocumentKind, type StoredDocument } from '../features/documents/store';
+import { DateField } from '../components/ui/DateField';
+import { Button } from '../components/ui/Button';
 import { progressLabel, useDocumentUpload, type UploadSource } from '../features/documents/useDocumentUpload';
 import { useSQLiteContext } from 'expo-sqlite';
 import {
@@ -33,7 +37,9 @@ import {
   specialtyByKey,
   type AppointmentDraft,
 } from '../features/appointments/parse';
-import { addAppointment } from '../features/appointments/store';
+import { addAppointment, listAppointments } from '../features/appointments/store';
+import { getSetting, setSetting } from '../data/db';
+import { gpVisitAhead, joinIds, parseIds, postInChat } from '../features/therapy/gpNotice';
 import { linkPages, PAGE_ROUTE } from '../features/nurse/links';
 import { respond } from '../features/nurse/respond';
 import { classify } from '../features/nurse/safety';
@@ -61,7 +67,7 @@ interface Message {
     approx?: boolean;
   };
   /** After an upload: what the document is, which the user can change ("Uput"). */
-  kindOf?: { docId: number; kind: DocKind };
+  kindOf?: { docId: number; kind: DocKind; date?: string; askDate?: boolean };
   /** Places in the app this message is about: where the label appears in the text, it becomes a link. */
   links?: { label: string; href: Href }[];
   /** A medicine reminder opened from its notification. */
@@ -76,10 +82,18 @@ interface Message {
 
 
 /** Main screen: a chat with the nurse. Reminders will arrive here as cards (phase 2). */
+/** Today as yyyy-mm-dd, on the phone's clock. */
+function isoToday(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 export default function ChatScreen() {
   const db = useSQLiteContext();
   const { t, lang, setLang } = useI18n();
   const display = useDisplay();
+  const [opened, setOpened] = useKept<Record<string, boolean>>('chat.opened', {});
   const ui: ActionUi = {
     navigate: (to) => router.push(to as unknown as Href),
     openAttach: () => setSheetOpen(true),
@@ -120,8 +134,27 @@ export default function ChatScreen() {
   }, []);
   const [sheetOpen, setSheetOpen] = useState(false);
   const { upload, busy, progress } = useDocumentUpload();
-  // TODO(phase 1): load and save messages in the encrypted database.
+  // The greeting only in a new chat; the conversation is kept in the encrypted database between starts.
   const [messages, setMessages] = useKept<Message[]>('chat.messages', [{ id: 'greeting', author: 'nurse', body: t('nurseGreeting') }]);
+  const [historyLoaded, setHistoryLoaded] = useKept('chat.historyLoaded', false);
+  useEffect(() => {
+    if (historyLoaded) return;
+    loadHistory<Message>(db)
+      .then((saved) => {
+        if (saved.length) {
+          // Whatever came in while loading (a reminder, a shared file) goes after the history.
+          setMessages((now) => [...saved, ...now.filter((m) => m.id !== 'greeting' && !saved.some((s) => s.id === m.id))]);
+          writeKept('chat.announced', saved[saved.length - 1].id);
+        }
+      })
+      .catch((e) => console.warn('Chat history not loaded', e))
+      .finally(() => setHistoryLoaded(true));
+  }, [db, historyLoaded, setHistoryLoaded, setMessages]);
+  useEffect(() => {
+    if (!historyLoaded) return;
+    const timer = setTimeout(() => saveHistory(db, messages).catch((e) => console.warn('Chat history not saved', e)), 800);
+    return () => clearTimeout(timer);
+  }, [db, messages, historyLoaded]);
   const screenReader = useScreenReader();
   const speaking = useSpeaking();
   // Mila's answer is read out by TalkBack without moving focus away from the message box (WCAG 4.1.3).
@@ -149,10 +182,14 @@ export default function ChatScreen() {
 
   // A specialist's medicine still waiting for the GP: Mila reminds once, when the chat opens.
   useEffect(() => {
+    // Said once for each medicine waiting for the GP: not again after a restart (see gpNotice).
     syncPrescribing(db)
-      .then(() => listTherapy(db))
-      .then((items) => {
-        if (!pendingPrescriptions(items).length) return;
+      .then(() => Promise.all([listTherapy(db), listAppointments(db), getSetting(db, 'gpNotice.told')]))
+      .then(async ([items, appts, saved]) => {
+        const ids = pendingPrescriptions(items).map((i) => i.id);
+        const told = parseIds(saved);
+        if (!postInChat(ids, told, gpVisitAhead(appts, isoToday()))) return;
+        await setSetting(db, 'gpNotice.told', joinIds([...told, ...ids]));
         const body = `${gpReminderText(items, lang)} ${t('therapy.chatBook')}`;
         setMessages((m) => (m.some((x) => x.id === 'gp') ? m : [...m, { id: 'gp', author: 'nurse', body }]));
       })
@@ -240,8 +277,11 @@ export default function ChatScreen() {
       );
     }
     const linked = pieces.some((p) => p.href);
+    // A very long reply shows its first lines; the rest only when asked, so the chat stays usable.
+    const long = isLongMessage(item.body);
+    const folded = long && !opened[item.id];
     const text = (
-      <Text style={[styles.bubbleText, linked ? styles.linkedText : null]}>
+      <Text style={[styles.bubbleText, linked ? styles.linkedText : null]} numberOfLines={folded ? LONG_LINES : undefined}>
         {pieces.map((p, i) =>
           p.href ? (
             <Text
@@ -259,11 +299,30 @@ export default function ChatScreen() {
         )}
       </Text>
     );
-    if (item.author !== 'nurse' || !item.body) return text;
+    const toggle = long ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: !folded }}
+        onPress={() => setOpened((o) => ({ ...o, [item.id]: folded }))}
+        style={({ pressed }) => [styles.readButton, pressed && styles.readPressed]}
+      >
+        <Text style={styles.readText}>{folded ? t('chat.more') : t('chat.less')}</Text>
+      </Pressable>
+    ) : null;
+    if (item.author !== 'nurse' || !item.body)
+      return toggle ? (
+        <>
+          {text}
+          {toggle}
+        </>
+      ) : (
+        text
+      );
     const reading = speaking === item.id;
     return (
       <>
         {text}
+        {toggle}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={reading ? t('chat.readStop') : t('chat.read')}
@@ -277,9 +336,14 @@ export default function ChatScreen() {
     );
   }
 
+  function setDocDate(id: string, docId: number, date: string) {
+    setDocumentDate(db, docId, date || null);
+    setMessages((m) => m.map((x) => (x.id === id && x.kindOf ? { ...x, kindOf: { ...x.kindOf, date } } : x)));
+  }
+
   function setKind(id: string, docId: number, kind: DocKind) {
     setDocumentKind(db, docId, kind);
-    setMessages((m) => m.map((x) => (x.id === id ? { ...x, kindOf: { docId, kind } } : x)));
+    setMessages((m) => m.map((x) => (x.id === id && x.kindOf ? { ...x, kindOf: { ...x.kindOf, kind } } : x)));
   }
 
   function describe(a: AppointmentDraft, approx?: boolean): string {
@@ -299,12 +363,9 @@ export default function ChatScreen() {
 
   function showDocument(doc: StoredDocument, offer: TherapyOffer | null) {
     const now = `${Date.now()}-${doc.id}`;
-    const summary = documentSummary(doc.parsed, {
-      lang,
-      name: doc.name,
-      textFound: doc.text.trim().length > 0,
-      unsupported: !isReadable(doc.mimeType, doc.name),
-    });
+    // A few short lines and "Otvori dokument": never the whole text, however long the report.
+    const textFound = doc.text.trim().length > 0;
+    const summary = chatSummary(doc.parsed, { lang, textFound, unsupported: !isReadable(doc.mimeType, doc.name) });
     setMessages((m) => [
       ...m,
       { id: `d${now}`, author: 'user', body: doc.name, doc: { id: doc.id, preview: doc.previewPath } },
@@ -312,10 +373,7 @@ export default function ChatScreen() {
         id: `s${now}`,
         author: 'nurse',
         body: summary,
-        kindOf: { docId: doc.id, kind: doc.parsed.kind },
-        links: [
-          { label: doc.name, href: { pathname: '/document/[id]', params: { id: String(doc.id) } } },
-        ],
+        kindOf: { docId: doc.id, kind: doc.parsed.kind, date: doc.parsed.date, askDate: textFound && !doc.parsed.date },
       },
     ]);
     // What was read goes nowhere before the user checks it.
@@ -362,8 +420,12 @@ export default function ChatScreen() {
                 style={bubbleStyle}
                 onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(id) } })}
               >
-                {preview ? <VaultImage uri={preview} style={styles.thumb} resizeMode="cover" /> : null}
-                <Text style={styles.bubbleText}>{item.body}</Text>
+                <View style={styles.docRow}>
+                  {preview ? <VaultImage uri={preview} style={styles.thumb} resizeMode="cover" /> : <Icon name="doc" />}
+                  <Text style={[styles.bubbleText, styles.docName]} numberOfLines={2}>
+                    {item.body}
+                  </Text>
+                </View>
               </Pressable>
             );
           }
@@ -502,6 +564,21 @@ export default function ChatScreen() {
             return (
               <View style={[bubbleStyle, styles.card]}>
                 {renderBody(item)}
+                <Button
+                  label={t('chat.openDoc')}
+                  icon="doc"
+                  variant="secondary"
+                  compact
+                  onPress={() => router.push({ pathname: '/document/[id]', params: { id: String(docId) } })}
+                />
+                {item.kindOf.askDate ? (
+                  <DateField
+                    label={t('doc.dateAsk')}
+                    hint={t('doc.dateHint')}
+                    value={item.kindOf.date ?? ''}
+                    onChange={(d) => setDocDate(item.id, docId, d)}
+                  />
+                ) : null}
                 <Text style={styles.meta}>{t('chat.kindAsk')}</Text>
                 <KindPicker kind={kind} onPick={(k) => setKind(item.id, docId, k)} />
                 {kind === 'referral' ? (
@@ -647,7 +724,10 @@ const styles = themed(() => StyleSheet.create({
   readPressed: { backgroundColor: theme.color.tabActiveBg },
   readText: { ...theme.type.small, fontWeight: '800', color: theme.color.primary },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
-  thumb: { width: 200, height: 150, borderRadius: theme.radii.thumb, marginBottom: theme.space.sm },
+  // A small picture of the page: the document itself opens on its own screen.
+  thumb: { width: 72, height: 96, borderRadius: theme.radii.thumb },
+  docRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
+  docName: { flexShrink: 1 },
   bubbleText: { ...theme.type.body, color: theme.color.text },
   card: { gap: theme.space.gap, maxWidth: '92%' },
   wide: { width: '92%' },
@@ -678,7 +758,9 @@ const styles = themed(() => StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
-    height: 48,
+    // Grows with large phone text, so the words typed stay readable.
+    minHeight: 48,
+    paddingVertical: theme.space.xs,
     fontSize: 17,
     paddingHorizontal: theme.space.md,
     borderRadius: 24,

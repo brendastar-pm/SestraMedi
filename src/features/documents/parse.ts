@@ -72,15 +72,69 @@ export function detectKind(text: string): DocKind {
   return 'other';
 }
 
-/** First date in the text, as dd.mm.yyyy. Accepts 3.12.2026, 03/12/2026, 03.12.26. */
+const CYR: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ђ: 'dj', е: 'e', ж: 'z', з: 'z', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj',
+  м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ћ: 'c', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'c',
+  џ: 'dz', ш: 's',
+};
+
+/** Lowercase Latin without diacritics, Cyrillic transliterated: for finding words only. */
+function plain(text: string): string {
+  return fold(text.toLowerCase().replace(/[а-џ]/g, (ch) => CYR[ch] ?? ch));
+}
+
+const MONTHS: [RegExp, number][] = [
+  [/^januar/, 1], [/^februar/, 2], [/^mart/, 3], [/^april/, 4], [/^maj/, 5], [/^jun(?!i?l)/, 6],
+  [/^jul/, 7], [/^avgust|^august/, 8], [/^septemb/, 9], [/^oktob|^octob/, 10], [/^novemb/, 11], [/^decemb/, 12],
+];
+
+interface FoundDate {
+  date: string;
+  at: number;
+}
+
+/** Every date in the (plain) text: 3.12.2026, 03/12/26, 3. decembar 2026., 3. decembra 2026. */
+function allDates(t: string): FoundDate[] {
+  const out: FoundDate[] = [];
+  const add = (d: number, m: number, y: string, at: number) => {
+    if (d < 1 || d > 31 || m < 1 || m > 12) return;
+    const year = y.length === 2 ? `20${y}` : y;
+    out.push({ date: `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${year}`, at });
+  };
+  for (const m of t.matchAll(/\b(\d{1,2})\s?[./-]\s?(\d{1,2})\s?[./-]\s?(\d{4}|\d{2})\b/g)) add(Number(m[1]), Number(m[2]), m[3], m.index!);
+  for (const m of t.matchAll(/\b(\d{1,2})\.?\s+([a-z]{3,10})\.?\s+(\d{4})\b/g)) {
+    const month = MONTHS.find(([re]) => re.test(m[2]))?.[1];
+    if (month) add(Number(m[1]), month, m[3], m.index!);
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/** Words just before a date that make it someone's birthday, not the document's date. */
+const BIRTH_RE = /(rodjen\w*|rodj\.|r\.\s?|datum rodjenja|dat\.?\s?rodj\w*|god\w*\.? rodjenja|jmbg|born|date of birth|dob)\W{0,12}$/;
+/** Words just before a date that name it as the document's date. */
+const LABEL_RE = /(datum( izdavanja| pregleda| izvestaja| prijema| otpusta| uzorkovanja| izdav\w*)?|dana|izdato|izdat|date( of issue)?|propisano)\s*:?\s*$/;
+/** "Beograd, 28.12.2026.": a place and a comma right before the date. */
+const PLACE_RE = /(^|\n)\s*[a-z][a-z ]{2,30},\s*$/;
+
+/**
+ * The date the document was written, as dd.mm.yyyy: one named "Datum:" (or "Beograd, …") first,
+ * else the first date that is not a birthday. Latin and Cyrillic.
+ */
 export function findDate(text: string): string | undefined {
-  const m = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b/);
-  if (!m) return undefined;
-  const day = Number(m[1]);
-  const month = Number(m[2]);
-  if (day < 1 || day > 31 || month < 1 || month > 12) return undefined;
-  const year = m[3].length === 2 ? `20${m[3]}` : m[3];
-  return `${String(day).padStart(2, '0')}.${String(month).padStart(2, '0')}.${year}`;
+  const t = plain(text);
+  const dates = allDates(t);
+  const before = (d: FoundDate) => t.slice(Math.max(0, d.at - 40), d.at);
+  const named = dates.find((d) => LABEL_RE.test(before(d)) && !BIRTH_RE.test(before(d)));
+  if (named) return named.date;
+  const placed = dates.find((d) => PLACE_RE.test(before(d)));
+  if (placed) return placed.date;
+  return dates.find((d) => !BIRTH_RE.test(before(d)))?.date;
+}
+
+/** dd.mm.yyyy → yyyy-mm-dd, for sorting. */
+export function isoOf(dmy: string | undefined): string | undefined {
+  const m = dmy?.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : undefined;
 }
 
 const NAME = "[A-ZČĆŽŠĐ][a-zčćžšđ'-]+";
@@ -288,5 +342,45 @@ export function documentSummary(
       ? 'Proverite da li sam dobro pročitala. Ceo tekst je u meniju, pod „Dokumenti“.'
       : 'Please check that I read it correctly. The full text is in the menu, under "Documents".',
   );
+  return lines.join('\n');
+}
+
+/** One line, never longer than `max` characters. */
+function short(s: string, max: number): string {
+  const one = s.replace(/\s+/g, ' ').trim();
+  return one.length <= max ? one : `${one.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
+}
+
+/**
+ * What Mila says in the chat about a new document: a few short lines, never the text itself.
+ * What was read (values, conclusion, medicines) is on the document's page, behind "Otvori".
+ */
+export function chatSummary(
+  doc: ParsedDocument,
+  opts: { lang: Lang; textFound: boolean; unsupported?: boolean },
+): string {
+  const sr = opts.lang === 'sr';
+  const lines = [sr ? 'Primila sam dokument i sačuvala ga samo na ovom telefonu.' : 'I received the document and saved it only on this phone.'];
+  if (opts.unsupported) {
+    lines.push(sr ? 'Tekst iz ove vrste fajla još ne umem da pročitam; možete i da slikate dokument.' : 'I cannot read text from this kind of file yet; you can also photograph the document.');
+    return lines.join('\n');
+  }
+  if (!opts.textFound) {
+    lines.push(sr ? 'Tekst nisam uspela da pročitam. Ako je dokument sa tekstom, slikajte ga oštrije, ravno i pri dobrom svetlu.' : 'I could not read the text. If it has text, take a sharper photo, straight on and in good light.');
+    return lines.join('\n');
+  }
+  const head = [kindLabel(doc.kind, opts.lang), doc.date ? `${doc.date}.` : sr ? 'datum nije pročitan' : 'date not read'];
+  if (doc.doctor) head.push(doc.doctor);
+  lines.push(short(head.map((h, i) => (i === 0 ? h.charAt(0).toUpperCase() + h.slice(1) : h)).join(' · '), 120));
+  if (doc.institution) lines.push(short(doc.institution, 70));
+  const found: string[] = [];
+  const n = doc.measurements.length;
+  if (n) found.push(sr ? `${n} ${n === 1 ? 'vrednost' : n < 5 ? 'vrednosti' : 'vrednosti'}` : `${n} value${n === 1 ? '' : 's'}`);
+  if (doc.conclusion) found.push(sr ? 'zaključak lekara' : "the doctor's conclusion");
+  const m = doc.medicines.length;
+  if (m) found.push(sr ? `${m} ${m === 1 ? 'lek' : m < 5 ? 'leka' : 'lekova'}` : `${m} medicine${m === 1 ? '' : 's'}`);
+  if (found.length) lines.push(sr ? `Pročitala sam: ${found.join(', ')}.` : `I read: ${found.join(', ')}.`);
+  if (doc.graphic) lines.push(sr ? 'Grafički zapis (kriva, snimak) ne čitam i ne tumačim – to radi lekar.' : 'I do not read or interpret a graphic record (a trace, a scan) – the doctor does.');
+  lines.push(sr ? 'Sve što sam pročitala je u dokumentu – otvorite ga i proverite da li je tačno.' : 'Everything I read is in the document – open it and check it is right.');
   return lines.join('\n');
 }

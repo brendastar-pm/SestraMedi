@@ -212,6 +212,12 @@ test('documents, referrals, privacy, language, pages', () => {
   assert.equal(kind.id, 'document.kind');
   assert.equal(kind.params.documentId, 14);
   assert.equal(kind.params.kind, 'referral');
+  const dt = act('Datum poslednjeg dokumenta je 28.12.2026.');
+  assert.equal(dt.id, 'document.date');
+  assert.equal(dt.params.documentId, 14);
+  assert.equal(dt.params.date, '2026-12-28');
+  assert.equal(act('Pokaži izveštaje').params.page, '/documents?filter=reports');
+  assert.equal(act('Otvori upute').params.page, '/documents?filter=referrals');
   const v = act('Uput za kardiologa važi do 1.3.2027.');
   assert.equal(v.id, 'referral.validity');
   assert.equal(v.params.documentId, 9);

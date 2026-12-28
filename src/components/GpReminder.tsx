@@ -1,4 +1,8 @@
 import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useEffect, useState } from 'react';
+import { getSetting, setSetting } from '../data/db';
+import { joinIds, parseIds, showOnToday } from '../features/therapy/gpNotice';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './ui/Text';
 import { Icon } from './ui/Icon';
@@ -24,8 +28,19 @@ export function gpReminderText(items: TherapyItem[], lang: 'sr' | 'en'): string 
 /** "Ponesite preporuku kardiologa izabranom lekaru…", with the medicines and a way to book. */
 export function GpReminder({ items }: { items: TherapyItem[] }) {
   const { t, lang } = useI18n();
+  const db = useSQLiteContext();
   const pending = pendingPrescriptions(items);
-  if (!pending.length) return null;
+  // Hidden with "Sakrij" until another medicine is waiting.
+  const [hidden, setHidden] = useState<Set<number> | null>(null);
+  useEffect(() => {
+    getSetting(db, 'gpNotice.hidden').then((s) => setHidden(parseIds(s)));
+  }, [db]);
+  if (!hidden || !showOnToday(pending.map((i) => i.id), hidden)) return null;
+  function hide() {
+    const next = new Set([...(hidden ?? []), ...pending.map((i) => i.id)]);
+    setHidden(next);
+    setSetting(db, 'gpNotice.hidden', joinIds(next));
+  }
   return (
     <View style={styles.box} accessibilityRole="summary">
       <View style={styles.row}>
@@ -41,6 +56,9 @@ export function GpReminder({ items }: { items: TherapyItem[] }) {
         </Pressable>
         <Pressable accessibilityRole="link" style={styles.link} onPress={() => router.push('/therapy')}>
           <Text style={styles.linkText}>{t('therapy.current')}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityHint={t('gp.hideHint')} style={styles.link} onPress={hide}>
+          <Text style={styles.linkText}>{t('gp.hide')}</Text>
         </Pressable>
       </View>
     </View>

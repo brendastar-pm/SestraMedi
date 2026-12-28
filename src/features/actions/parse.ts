@@ -351,6 +351,9 @@ const PAGES: [RegExp, string][] = [
   [/\btermin\w*|\bpreglede\b|\bappointments?\b/, '/appointments'],
   [/\bpitanj\w*|\bquestions?\b/, '/questions'],
   [/\bdokument\w*|\bdocuments?\b/, '/documents'],
+  [/\bizvestaj\w*|\bspecialist reports?\b/, '/documents?filter=reports'],
+  [/\buput\w*|\breferrals?\b/, '/documents?filter=referrals'],
+  [/\brecept\w*|\bprescriptions?\b/, '/documents?filter=prescriptions'],
   [/\bnalaz\w*|\breports?\b/, '/reports'],
   [/\bdanas\b|\braspored\w*|\btoday\b|\bschedule\b/, '/schedule'],
   [/\bkalendar\w*|\bcalendar\b/, '/calendar'],
@@ -372,7 +375,7 @@ export function parseCommand(text: string, data: ActionData, lang: Lang, now: Da
   const meds = medsIn(t, data.meds);
 
   // ----- Navigation -----
-  const open = t.match(/^(otvori|idi na|idi u|prikazi|pokazi mi stranu|open|go to|show me)\b/);
+  const open = t.match(/^(otvori|idi na|idi u|prikazi( mi)?|pokazi( mi)?( stranu)?|open|go to|show( me)?)\b/);
   if (open) {
     const page = PAGES.find(([re]) => re.test(t.slice(open[0].length)));
     if (page && !/\b(poslednj|zadnj|nalaz od)\b/.test(t)) return action('open.page', { page: page[1] });
@@ -573,6 +576,12 @@ export function parseCommand(text: string, data: ActionData, lang: Lang, now: Da
   }
   if (/\b(obrisi|izbrisi|ukloni|delete|remove)\b.*\b(dokument\w*|nalaz\w*|izvestaj\w*|otpusn\w*|recept\w*|sliku|slike|pdf|snimak|document|photo|report)\b/.test(t))
     return oneDoc('document.delete', documentsIn(t, data.documents), {});
+  if (/\bdatum\w*\b.*\b(dokument\w*|nalaz\w*|izvestaj\w*|otpusn\w*|uput\w*|recept\w*)\b|\bdate of\b/.test(t)) {
+    const day = dateIn(t, today);
+    const p = oneDoc('document.date', documentsIn(t.replace(/\b\d{1,2}\.\s?\d{1,2}\.(\s?\d{4})?\.?/g, ''), data.documents), day ? { date: day } : {});
+    if (p.kind === 'action' && !day) p.missing.push('date');
+    return p;
+  }
   if (/\b(oznaci|obelezi|promeni vrstu|ovo je|to je|mark)\b.*\b(kao|as)\b/.test(t)) {
     const after = t.split(/\b(kao|as)\b/).pop() ?? '';
     const kind = KIND_WORDS.find(([re]) => re.test(after))?.[1];
@@ -656,6 +665,7 @@ export function formFor(id: ActionId, p: Params): { pathname: string; params?: R
     case 'question.record':
       return { pathname: '/questions' };
     case 'document.kind':
+    case 'document.date':
     case 'document.note':
     case 'document.delete':
     case 'referral.validity':

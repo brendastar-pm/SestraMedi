@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './ui/Text';
 import { theme, themed } from '../theme';
 
@@ -30,9 +30,8 @@ export function Chips<T extends string>({
   });
   if (wrap)
     return (
-      <ScrollView contentContainerStyle={styles.wrap} scrollEnabled={false}>
-        {chips}
-      </ScrollView>
+      // A plain wrapping row: a ScrollView here, inside the chat's list, could grow without end.
+      <View style={styles.wrap}>{chips}</View>
     );
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>

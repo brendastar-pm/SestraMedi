@@ -11,7 +11,7 @@ import {
   updateAppointment,
 } from '../appointments/store';
 import { calendarChanged, calendarSettings, removeAllFromCalendar, setAppointmentInCalendar } from '../calendar/sync';
-import { getDocument, setDocumentKind, deleteDocument } from '../documents/store';
+import { deleteDocument, getDocument, setDocumentDate, setDocumentKind } from '../documents/store';
 import type { DocKind } from '../documents/parse';
 import type { MilaData } from '../nurse/answer';
 import { loadConsents, setConsent, type Purpose } from '../privacy/consent';
@@ -377,6 +377,16 @@ export async function runAction(
       return {
         summary: sr(lang, `Vrsta dokumenta je sada: ${p.kindName}.`, `The document type is now: ${p.kindName}.`),
         undo: () => setDocumentKind(db, p.documentId!, prior),
+      };
+    }
+    case 'document.date': {
+      const doc = await getDocument(db, p.documentId!);
+      const prior = doc?.dateFrom === 'user' ? (doc.parsed.date ?? null) : null;
+      const dmy = p.date!.split('-').reverse().join('.');
+      await setDocumentDate(db, p.documentId!, dmy);
+      return {
+        summary: sr(lang, `Datum dokumenta je sada ${dmy}.`, `The document's date is now ${dmy}.`),
+        undo: () => setDocumentDate(db, p.documentId!, prior),
       };
     }
     case 'document.note': {
