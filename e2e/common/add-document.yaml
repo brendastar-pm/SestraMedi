@@ -13,6 +13,9 @@ appId: com.sestramedi.app
     visible: '${FILE}.*'
     timeout: 20000
 - tapOn: '${FILE}.*'
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 'results/procitano-${FILE}'
 - extendedWaitUntil:
     visible: 'Šta je ovaj dokument.*'
     timeout: 90000

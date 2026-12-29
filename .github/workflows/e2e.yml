@@ -87,7 +87,8 @@ jobs:
       - if: failure()
         run: |
           sudo apt-get install -y -qq imagemagick >/dev/null
-          find e2e/results -name '*.png' | grep '❌' | sort | while read -r f; do
+          find e2e/results -type f | sort | head -80
+          find e2e/results -name '*.png' | sort | head -40 | while read -r f; do
             echo "SLIKA $(basename "$f")"
             convert "$f" -resize 400x -quality 35 jpg:- | base64 -w0; echo
           done
@@ -96,4 +97,5 @@ jobs:
         with:
           name: rezultati-android-${{ matrix.api }}
           path: e2e/results
+          include-hidden-files: true
           retention-days: 14

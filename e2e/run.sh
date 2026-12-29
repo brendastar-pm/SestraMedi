@@ -49,6 +49,9 @@ planned() { adb shell dumpsys alarm | grep -c "com.sestramedi.app" || true; }
 
 if [ "$what" != "flows" ]; then
   : > "$out/alarms.txt"
+  # Android 14 and later do not allow exact alarms until the user turns them on in system settings.
+  # Without it the test alarm may come up to 45 seconds late, so it is allowed here first.
+  adb shell appops set com.sestramedi.app SCHEDULE_EXACT_ALARM allow
   if maestro test --debug-output "$out/debug" alarms/01-probni-alarm.yaml; then
     adb shell input keyevent KEYCODE_SLEEP
     check "AL-01 probni alarm dok je ekran ugašen" "Probni alarm" 90
