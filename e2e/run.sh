@@ -15,6 +15,9 @@ if [ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" != "1" ] && [ "$(adb she
   exit 2
 fi
 
+# Android's own "isn't responding" windows (a slow emulator) must not cover Amiva.
+adb shell settings put global hide_error_dialogs 1
+
 for f in documents/*.png; do adb push "$f" /sdcard/Download/ >/dev/null; done
 for f in documents/*.png; do
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$(basename "$f")" >/dev/null

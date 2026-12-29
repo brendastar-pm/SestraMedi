@@ -81,9 +81,11 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_5
+          cores: 4
+          ram-size: 4096M
           # As on a real phone: the chat scrolls to its end with an animation.
           disable-animations: false
-          script: adb install amiva.apk && e2e/run.sh
+          script: nproc && sleep 60 && adb install amiva.apk && e2e/run.sh
       # Small pictures of the screens where a flow stopped, in the log (made-up documents only).
       - if: failure()
         run: |
