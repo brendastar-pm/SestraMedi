@@ -12,6 +12,7 @@ tags:
 - scrollUntilVisible:
     element: 'Popila sam: Concor 5 mg'
     direction: DOWN
+    timeout: 60000
 - tapOn: 'Popila sam: Concor 5 mg'
 - extendedWaitUntil:
     visible: 'Popijeno u .*'
@@ -19,6 +20,7 @@ tags:
 - scrollUntilVisible:
     element: 'Poništi: Concor 5 mg'
     direction: DOWN
+    timeout: 60000
 - tapOn: 'Poništi: Concor 5 mg'
 - extendedWaitUntil:
     visible: 'Popila sam: Concor 5 mg'
@@ -26,10 +28,12 @@ tags:
 - scrollUntilVisible:
     element: 'Prethodni dan'
     direction: UP
+    timeout: 60000
 - tapOn: 'Prethodni dan'
 - scrollUntilVisible:
     element: 'Nisam popila: Tritace 2[.,]5 mg'
     direction: DOWN
+    timeout: 60000
 - tapOn: 'Nisam popila: Tritace 2[.,]5 mg'
 - extendedWaitUntil:
     visible: 'Nije popijeno'

@@ -48,6 +48,7 @@ tags:
 - scrollUntilVisible:
     element: 'Poništi.*'
     direction: DOWN
+    timeout: 60000
 - tapOn: 'Poništi.*'
 - extendedWaitUntil:
     visible: 'Poništeno. Sve je kao pre.'

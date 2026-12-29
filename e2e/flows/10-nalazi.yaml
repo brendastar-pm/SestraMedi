@@ -31,9 +31,11 @@ tags:
 - scrollUntilVisible:
     element: '10.09.2026.'
     direction: DOWN
+    timeout: 60000
 - extendedWaitUntil:
     visible: '6,8.*'
     timeout: 15000
 - scrollUntilVisible:
     element: 'Grafikon samo prikazuje.*'
     direction: DOWN
+    timeout: 60000

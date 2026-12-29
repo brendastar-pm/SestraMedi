@@ -10,11 +10,13 @@ tags:
       FILE: '1-izvestaj-kardiologa'
 - scrollUntilVisible:
     element: 'Lasix 40 mg'
-    direction: UP
+    direction: DOWN
+    timeout: 60000
 - tapOn: 'Lasix 40 mg'
 - scrollUntilVisible:
     element: 'Dodaj u Lekove i raspored'
     direction: DOWN
+    timeout: 60000
 - tapOn: 'Dodaj u Lekove i raspored'
 - extendedWaitUntil:
     visible: 'Upisala sam u „Lekovi“: 4.*'
@@ -26,6 +28,7 @@ tags:
 - scrollUntilVisible:
     element: 'Aspirin protect 100 mg'
     direction: DOWN
+    timeout: 60000
 - assertNotVisible: 'Lasix 40 mg'
 - tapOn: 'Razgovor'
 - runFlow:
@@ -35,4 +38,5 @@ tags:
 - scrollUntilVisible:
     element: 'Aspirin protect 100 mg'
     direction: DOWN
+    timeout: 60000
 - assertNotVisible: 'Lasix 40 mg'

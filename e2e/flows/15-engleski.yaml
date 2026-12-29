@@ -9,6 +9,7 @@ tags:
     env:
       PAGE: 'Podešavanja'
 - tapOn: 'Jezik'
+- waitForAnimationToEnd
 - tapOn: 'English'
 # The page closes by itself after the choice.
 - extendedWaitUntil:
@@ -16,6 +17,7 @@ tags:
     timeout: 15000
 - assertVisible: 'Privacy and data'
 - tapOn: 'Language'
+- waitForAnimationToEnd
 - tapOn: 'Srpski .latinica.'
 - extendedWaitUntil:
     visible: 'Podešavanja'

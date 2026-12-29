@@ -21,6 +21,7 @@ tags:
 - scrollUntilVisible:
     element: 'Popila sam: Concor 5 mg'
     direction: DOWN
+    timeout: 60000
 - takeScreenshot: najveca-slova-danas
 - tapOn: 'Popila sam: Concor 5 mg'
 - extendedWaitUntil:

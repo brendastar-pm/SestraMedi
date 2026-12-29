@@ -81,14 +81,15 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_5
-          disable-animations: true
+          # As on a real phone: the chat scrolls to its end with an animation.
+          disable-animations: false
           script: adb install amiva.apk && e2e/run.sh
       # Small pictures of the screens where a flow stopped, in the log (made-up documents only).
       - if: failure()
         run: |
           sudo apt-get install -y -qq imagemagick >/dev/null
-          find e2e/results -type f | sort | head -80
-          find e2e/results -name '*.png' | sort | head -40 | while read -r f; do
+          grep -rhE "FATAL EXCEPTION|ANR in|AndroidRuntime|ReactNativeJS.*(E|W) " --include=device-logcat.txt -A6 e2e/results | sort -u | head -60 || true
+          find e2e/results -name '*.png' ! -name '*runFlow*' | sort | head -40 | while read -r f; do
             echo "SLIKA $(basename "$f")"
             convert "$f" -resize 400x -quality 35 jpg:- | base64 -w0; echo
           done

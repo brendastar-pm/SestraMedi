@@ -12,6 +12,7 @@ tags:
 - scrollUntilVisible:
     element: 'Upiši'
     direction: DOWN
+    timeout: 60000
 - extendedWaitUntil:
     visible: 'Kontrola.*15.03.2027.*|„Kontrola.*'
     timeout: 15000
@@ -34,6 +35,8 @@ tags:
 - scrollUntilVisible:
     element: '.*15.01.2027.*10:00.*'
     direction: DOWN
+    timeout: 60000
 - scrollUntilVisible:
     element: '.*15.03.2027.*09:30.*'
     direction: DOWN
+    timeout: 60000

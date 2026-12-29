@@ -4,4 +4,3 @@ appId: com.sestramedi.app
 - tapOn: 'Napišite poruku…'
 - inputText: '${TEXT}'
 - tapOn: 'Pošalji'
-- hideKeyboard

@@ -14,6 +14,7 @@ tags:
 - scrollUntilVisible:
     element: 'Obriši sve podatke'
     direction: DOWN
+    timeout: 60000
 - tapOn: 'Obriši sve podatke'
 - extendedWaitUntil:
     visible: 'Da li sigurno želite da obrišete sve.*'

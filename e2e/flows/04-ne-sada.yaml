@@ -10,7 +10,8 @@ tags:
       FILE: '1-izvestaj-kardiologa'
 - scrollUntilVisible:
     element: 'Ne sada'
-    direction: UP
+    direction: DOWN
+    timeout: 60000
 - tapOn: 'Ne sada'
 - extendedWaitUntil:
     visible: 'U redu, ništa nisam upisala.*'
