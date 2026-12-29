@@ -1,0 +1,20 @@
+appId: com.sestramedi.app
+name: 'DOK-05 A referral and its validity'
+tags:
+  - DOK-05
+---
+- runFlow: ../common/start.yaml
+- runFlow:
+    file: ../common/add-document.yaml
+    env:
+      FILE: '4-uput-latinica'
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Termini i uputi'
+- scrollUntilVisible:
+    element: 'Uput za pulmolog.*'
+    direction: DOWN
+- scrollUntilVisible:
+    element: '.*22.06.2027.*'
+    direction: DOWN

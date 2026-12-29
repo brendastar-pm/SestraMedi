@@ -1,0 +1,5 @@
+appId: com.sestramedi.app
+---
+# Opens a page from the menu. env: PAGE
+- tapOn: 'Meni'
+- tapOn: '${PAGE}'

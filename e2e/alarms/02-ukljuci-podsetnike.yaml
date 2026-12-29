@@ -1,0 +1,14 @@
+appId: com.sestramedi.app
+name: 'AL-02 Therapy is added and reminders are on'
+---
+- runFlow: ../common/start.yaml
+- runFlow: ../common/add-therapy.yaml
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Podešavanja'
+- tapOn: 'Proveri alarme'
+- tapOn: 'Uključi podsetnike'
+- extendedWaitUntil:
+    visible: 'Podsetnici su uključeni'
+    timeout: 15000

@@ -1,0 +1,42 @@
+appId: com.sestramedi.app
+name: 'DOK-11 PRIV-02 Delete everything from the privacy page'
+tags:
+  - DOK-11
+  - PRIV-02
+---
+- runFlow: ../common/start.yaml
+- runFlow: ../common/add-therapy.yaml
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Podešavanja'
+- tapOn: 'Privatnost i podaci'
+- scrollUntilVisible:
+    element: 'Obriši sve podatke'
+    direction: DOWN
+- tapOn: 'Obriši sve podatke'
+- extendedWaitUntil:
+    visible: 'Da li sigurno želite da obrišete sve.*'
+    timeout: 15000
+- tapOn: 'Obriši'
+- extendedWaitUntil:
+    visible: 'Svi podaci su obrisani.'
+    timeout: 15000
+- tapOn: 'OK'
+- stopApp
+- launchApp
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Lekovi'
+- extendedWaitUntil:
+    visible: 'Još nema terapije.*'
+    timeout: 15000
+- tapOn: 'Razgovor'
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Dokumenta'
+- extendedWaitUntil:
+    visible: 'Još nema dokumenata.*'
+    timeout: 15000

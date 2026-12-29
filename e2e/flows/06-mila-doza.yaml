@@ -1,0 +1,61 @@
+appId: com.sestramedi.app
+name: 'MIL-01 MIL-02 A dose told to Mila: cancel, yes, undo'
+tags:
+  - MIL-01
+  - MIL-02
+---
+- runFlow: ../common/start.yaml
+- runFlow: ../common/add-therapy.yaml
+- runFlow:
+    file: ../common/say.yaml
+    env:
+      TEXT: 'Popila sam Concor'
+- extendedWaitUntil:
+    visible: 'Da, uradi'
+    timeout: 15000
+- assertVisible: '.*Concor.*'
+- tapOn: 'Otkaži'
+- extendedWaitUntil:
+    visible: 'Otkazano. Ništa nije promenjeno.'
+    timeout: 15000
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Danas'
+- extendedWaitUntil:
+    visible: '0 od 4 popijeno'
+    timeout: 15000
+- tapOn: 'Razgovor'
+- runFlow:
+    file: ../common/say.yaml
+    env:
+      TEXT: 'Popila sam Concor'
+- extendedWaitUntil:
+    visible: 'Da, uradi'
+    timeout: 15000
+- tapOn: 'Da, uradi'
+- extendedWaitUntil:
+    visible: 'Poništi.*'
+    timeout: 15000
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Danas'
+- extendedWaitUntil:
+    visible: '1 od 4 popijeno'
+    timeout: 15000
+- tapOn: 'Razgovor'
+- scrollUntilVisible:
+    element: 'Poništi.*'
+    direction: DOWN
+- tapOn: 'Poništi.*'
+- extendedWaitUntil:
+    visible: 'Poništeno. Sve je kao pre.'
+    timeout: 15000
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Danas'
+- extendedWaitUntil:
+    visible: '0 od 4 popijeno'
+    timeout: 15000

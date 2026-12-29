@@ -1,0 +1,9 @@
+appId: com.sestramedi.app
+name: 'PRIV-01 Reading a document without internet'
+tags:
+  - PRIV-01
+---
+- runFlow: ../common/start.yaml
+- setAirplaneMode: enabled
+- runFlow: ../common/add-therapy.yaml
+- setAirplaneMode: disabled

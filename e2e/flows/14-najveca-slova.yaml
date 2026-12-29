@@ -1,0 +1,39 @@
+appId: com.sestramedi.app
+name: 'PRI-01 PRI-05 Largest text, and the screen turned'
+tags:
+  - PRI-01
+  - PRI-05
+---
+- runFlow: ../common/start.yaml
+- runFlow: ../common/add-therapy.yaml
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Podešavanja'
+- tapOn: 'Izgled i čitanje'
+- tapOn: 'Najveća'
+- back
+- tapOn: 'Razgovor'
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Danas'
+- scrollUntilVisible:
+    element: 'Popila sam: Concor 5 mg'
+    direction: DOWN
+- takeScreenshot: najveca-slova-danas
+- tapOn: 'Popila sam: Concor 5 mg'
+- extendedWaitUntil:
+    visible: 'Popijeno u .*'
+    timeout: 15000
+- tapOn: 'Razgovor'
+- tapOn: 'Napišite poruku…'
+- inputText: 'Test'
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: 'Test'
+    timeout: 15000
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible: 'Test'
+    timeout: 15000

@@ -1,0 +1,10 @@
+appId: com.sestramedi.app
+---
+# A clean install: no data, notifications allowed, Mila's greeting on screen.
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: 'Dobar dan! Ja sam Mila.*'
+    timeout: 60000

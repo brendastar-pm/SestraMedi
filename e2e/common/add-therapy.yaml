@@ -1,0 +1,14 @@
+appId: com.sestramedi.app
+---
+# Sample 1 is read and its five items are confirmed.
+- runFlow:
+    file: add-document.yaml
+    env:
+      FILE: '1-izvestaj-kardiologa'
+- scrollUntilVisible:
+    element: 'Dodaj u Lekove i raspored'
+    direction: UP
+- tapOn: 'Dodaj u Lekove i raspored'
+- extendedWaitUntil:
+    visible: 'Upisala sam u „Lekovi“: 5.*'
+    timeout: 15000

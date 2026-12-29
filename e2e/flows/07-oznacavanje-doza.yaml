@@ -1,0 +1,36 @@
+appId: com.sestramedi.app
+name: 'LEK-07 Doses marked today and yesterday'
+tags:
+  - LEK-07
+---
+- runFlow: ../common/start.yaml
+- runFlow: ../common/add-therapy.yaml
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Danas'
+- scrollUntilVisible:
+    element: 'Popila sam: Concor 5 mg'
+    direction: DOWN
+- tapOn: 'Popila sam: Concor 5 mg'
+- extendedWaitUntil:
+    visible: 'Popijeno u .*'
+    timeout: 15000
+- scrollUntilVisible:
+    element: 'Poništi: Concor 5 mg'
+    direction: DOWN
+- tapOn: 'Poništi: Concor 5 mg'
+- extendedWaitUntil:
+    visible: 'Popila sam: Concor 5 mg'
+    timeout: 15000
+- scrollUntilVisible:
+    element: 'Prethodni dan'
+    direction: UP
+- tapOn: 'Prethodni dan'
+- scrollUntilVisible:
+    element: 'Nisam popila: Tritace 2[.,]5 mg'
+    direction: DOWN
+- tapOn: 'Nisam popila: Tritace 2[.,]5 mg'
+- extendedWaitUntil:
+    visible: 'Nije popijeno'
+    timeout: 15000

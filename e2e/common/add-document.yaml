@@ -1,0 +1,18 @@
+appId: com.sestramedi.app
+---
+# Adds one of e2e/documents (run.sh copies them to Downloads). env: FILE (start of its name)
+- tapOn: 'Priloži'
+- tapOn: 'Fajl sa telefona'
+# The consent is asked only for the first document.
+- runFlow:
+    when:
+      visible: 'Potrebna je vaša saglasnost'
+    commands:
+      - tapOn: 'Dozvoli'
+- extendedWaitUntil:
+    visible: '${FILE}.*'
+    timeout: 20000
+- tapOn: '${FILE}.*'
+- extendedWaitUntil:
+    visible: 'Šta je ovaj dokument.*'
+    timeout: 90000

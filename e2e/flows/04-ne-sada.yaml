@@ -1,0 +1,24 @@
+appId: com.sestramedi.app
+name: 'LEK-02 Nothing is written without a yes'
+tags:
+  - LEK-02
+---
+- runFlow: ../common/start.yaml
+- runFlow:
+    file: ../common/add-document.yaml
+    env:
+      FILE: '1-izvestaj-kardiologa'
+- scrollUntilVisible:
+    element: 'Ne sada'
+    direction: UP
+- tapOn: 'Ne sada'
+- extendedWaitUntil:
+    visible: 'U redu, ništa nisam upisala.*'
+    timeout: 15000
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Danas'
+- extendedWaitUntil:
+    visible: 'Nema aktivne terapije za raspored.*'
+    timeout: 15000
