@@ -25,17 +25,25 @@ if [ "$what" != "alarms" ]; then
   maestro test --format junit --output "$out/flows.xml" --debug-output "$out/debug" flows || failed=1
 fi
 
-# Waits until a notification with this text is posted. The screen is off, as on a table at night.
+# Waits until a notification with this text is posted (its title or body, not the name of a channel). The screen is off, as on a table at night.
 notified() { # text, seconds
   for _ in $(seq 1 "$2"); do
-    adb shell dumpsys notification --noredact | grep -qF "$1" && return 0
+    # Into a variable first: with pipefail, "grep -q" closing the pipe early would look like a failure.
+    posted=$(adb shell dumpsys notification --noredact | grep -E "android\.(title|text|bigText)=" || true)
+    case "$posted" in *"$1"*) return 0 ;; esac
     sleep 1
   done
   return 1
 }
 check() { # id and what, text, seconds
-  if notified "$2" "$3"; then echo "PROŠAO  $1"; else echo "PAO     $1"; failed=1; fi | tee -a "$out/alarms.txt"
-  notified "$2" 1 || failed=1
+  if notified "$2" "$3"; then
+    echo "PROŠAO  $1" | tee -a "$out/alarms.txt"
+  else
+    echo "PAO     $1" | tee -a "$out/alarms.txt"
+    echo "Obaveštenja na telefonu: ${posted:-nema}"
+    adb shell dumpsys alarm | grep -A4 "com.sestramedi.app" | head -40 || true
+    failed=1
+  fi
 }
 planned() { adb shell dumpsys alarm | grep -c "com.sestramedi.app" || true; }
 

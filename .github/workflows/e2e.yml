@@ -83,6 +83,14 @@ jobs:
           profile: pixel_5
           disable-animations: true
           script: adb install amiva.apk && e2e/run.sh
+      # Small pictures of the screens where a flow stopped, in the log (made-up documents only).
+      - if: failure()
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          find e2e/results -name '*.png' | grep '❌' | sort | while read -r f; do
+            echo "SLIKA $(basename "$f")"
+            convert "$f" -resize 400x -quality 35 jpg:- | base64 -w0; echo
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
