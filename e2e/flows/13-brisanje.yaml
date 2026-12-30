@@ -1,7 +1,6 @@
 appId: com.sestramedi.app
-name: 'DOK-11 PRIV-02 Delete everything from the privacy page'
+name: 'PRIV-02 Delete everything from the privacy page'
 tags:
-  - DOK-11
   - PRIV-02
 ---
 - runFlow: ../common/start.yaml
