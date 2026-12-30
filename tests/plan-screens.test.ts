@@ -9,7 +9,7 @@ import { strings } from '../src/i18n/strings.ts';
 const E2E = new URL('../e2e/', import.meta.url);
 const texts = [...Object.values(strings.sr), ...Object.values(strings.en)];
 // From the sample documents, the language list and Android itself.
-const OTHER = /^(Concor|Tritace|Lasix|Aspirin|Holesterol|OK$|Test$|English$|Srpski|\d|\$\{|„?Kontrola|Šta sve možeš\?$|Uput za)/;
+const OTHER = /^(Concor|Tritace|Lasix|Aspirin|Holesterol|OK$|Test$|English$|Wait$|Srpski|\d|\$\{|„?Kontrola|Šta sve možeš\?$|Uput za)/;
 
 test('every text the emulator flows look for exists in the app', () => {
   const missing: string[] = [];

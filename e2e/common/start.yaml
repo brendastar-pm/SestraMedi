@@ -5,6 +5,12 @@ appId: com.sestramedi.app
     clearState: true
     permissions:
       all: allow
+# A window of the emulator itself, left from its start.
+- runFlow:
+    when:
+      visible: '.*responding'
+    commands:
+      - tapOn: 'Wait'
 - extendedWaitUntil:
     visible: 'Dobar dan! Ja sam Mila.*'
     timeout: 60000

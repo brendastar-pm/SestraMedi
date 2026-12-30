@@ -17,6 +17,7 @@ fi
 
 # Android's own "isn't responding" windows (a slow emulator) must not cover Amiva.
 adb shell settings put global hide_error_dialogs 1
+adb shell am force-stop com.google.android.apps.nexuslauncher
 
 for f in documents/*.png; do adb push "$f" /sdcard/Download/ >/dev/null; done
 for f in documents/*.png; do

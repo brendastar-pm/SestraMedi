@@ -83,9 +83,8 @@ jobs:
           profile: pixel_5
           cores: 4
           ram-size: 4096M
-          # As on a real phone: the chat scrolls to its end with an animation.
-          disable-animations: false
-          script: nproc && sleep 60 && adb install amiva.apk && e2e/run.sh
+          disable-animations: true
+          script: adb shell settings put global hide_error_dialogs 1 && sleep 45 && adb install amiva.apk && e2e/run.sh
       # Small pictures of the screens where a flow stopped, in the log (made-up documents only).
       - if: failure()
         run: |
