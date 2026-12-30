@@ -1,0 +1,6 @@
+appId: com.sestramedi.app
+---
+# Writes to Mila and sends. env: TEXT
+- tapOn: 'Napišite poruku…'
+- inputText: '${TEXT}'
+- tapOn: 'Pošalji'

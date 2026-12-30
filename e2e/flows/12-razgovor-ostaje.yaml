@@ -1,0 +1,19 @@
+appId: com.sestramedi.app
+name: 'MIL-06 The chat is kept after a restart'
+tags:
+  - MIL-06
+---
+- runFlow: ../common/start.yaml
+- runFlow:
+    file: ../common/say.yaml
+    env:
+      TEXT: 'Šta sve možeš?'
+- extendedWaitUntil:
+    visible: 'Šta sve možeš?'
+    timeout: 15000
+- waitForAnimationToEnd
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Šta sve možeš?'
+    timeout: 60000

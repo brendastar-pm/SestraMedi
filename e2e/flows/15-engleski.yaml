@@ -1,0 +1,24 @@
+appId: com.sestramedi.app
+name: 'PRI-04 English and back'
+tags:
+  - PRI-04
+---
+- runFlow: ../common/start.yaml
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Podešavanja'
+- tapOn: 'Jezik'
+- waitForAnimationToEnd
+- tapOn: 'English'
+# The page closes by itself after the choice.
+- extendedWaitUntil:
+    visible: 'Settings'
+    timeout: 15000
+- assertVisible: 'Privacy and data'
+- tapOn: 'Language'
+- waitForAnimationToEnd
+- tapOn: 'Srpski .latinica.'
+- extendedWaitUntil:
+    visible: 'Podešavanja'
+    timeout: 15000

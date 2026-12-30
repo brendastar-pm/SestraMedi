@@ -1,0 +1,16 @@
+appId: com.sestramedi.app
+name: 'INS-01 First opening'
+tags:
+  - INS-01
+---
+- runFlow: ../common/start.yaml
+- assertVisible: 'Meni'
+- assertVisible: 'Priloži'
+- assertNotVisible: '.*[Ll]ozink.*'
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Lekovi'
+- extendedWaitUntil:
+    visible: 'Još nema terapije.*'
+    timeout: 15000

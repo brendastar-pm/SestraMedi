@@ -1,0 +1,41 @@
+appId: com.sestramedi.app
+name: 'DOK-04 NAL-01 NAL-03 Lab values as printed, and over time'
+tags:
+  - DOK-04
+  - NAL-01
+  - NAL-03
+---
+- runFlow: ../common/start.yaml
+- runFlow:
+    file: ../common/add-document.yaml
+    env:
+      FILE: '2-laboratorija-decembar'
+- runFlow:
+    file: ../common/add-document.yaml
+    env:
+      FILE: '3-laboratorija-septembar'
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Nalazi'
+- extendedWaitUntil:
+    visible: 'Holesterol'
+    timeout: 15000
+- extendedWaitUntil:
+    visible: '6,1.*'
+    timeout: 15000
+- extendedWaitUntil:
+    visible: '3,1 – 5,2'
+    timeout: 15000
+- tapOn: 'Holesterol'
+- scrollUntilVisible:
+    element: '10.09.2026.'
+    direction: DOWN
+    timeout: 60000
+- extendedWaitUntil:
+    visible: '6,8.*'
+    timeout: 15000
+- scrollUntilVisible:
+    element: 'Grafikon samo prikazuje.*'
+    direction: DOWN
+    timeout: 60000

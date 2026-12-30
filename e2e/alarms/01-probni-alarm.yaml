@@ -1,0 +1,15 @@
+appId: com.sestramedi.app
+name: 'AL-01 The test alarm is set'
+---
+- runFlow: ../common/start.yaml
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Podešavanja'
+- tapOn: 'Proveri alarme'
+- scrollUntilVisible:
+    element: 'Probni alarm za 1 minut'
+- tapOn: 'Probni alarm za 1 minut'
+- extendedWaitUntil:
+    visible: 'Probni alarm stiže za jedan minut.'
+    timeout: 15000

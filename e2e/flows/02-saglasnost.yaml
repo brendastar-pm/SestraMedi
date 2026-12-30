@@ -1,0 +1,19 @@
+appId: com.sestramedi.app
+name: 'DOK-01 Consent before the first document'
+tags:
+  - DOK-01
+---
+- runFlow: ../common/start.yaml
+- tapOn: 'Priloži'
+- tapOn: 'Fajl sa telefona'
+- extendedWaitUntil:
+    visible: 'Potrebna je vaša saglasnost'
+    timeout: 15000
+- tapOn: 'Otkaži'
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Dokumenta'
+- extendedWaitUntil:
+    visible: 'Još nema dokumenata.*'
+    timeout: 15000

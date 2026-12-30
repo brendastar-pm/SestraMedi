@@ -1,0 +1,42 @@
+appId: com.sestramedi.app
+name: 'TER-01 TER-03 Visits from a report and from the chat'
+tags:
+  - TER-01
+  - TER-03
+---
+- runFlow: ../common/start.yaml
+- runFlow:
+    file: ../common/add-document.yaml
+    env:
+      FILE: '7-izvestaj-pulmologa'
+- scrollUntilVisible:
+    element: 'Upiši'
+    direction: DOWN
+    timeout: 60000
+- extendedWaitUntil:
+    visible: 'Kontrola.*15.03.2027.*|„Kontrola.*'
+    timeout: 15000
+- tapOn: 'Upiši'
+- extendedWaitUntil:
+    visible: 'Upisano u Termine'
+    timeout: 15000
+- runFlow:
+    file: ../common/say.yaml
+    env:
+      TEXT: 'Zakazan mi je kardiolog 15.1. u 10h na KBC Zvezdara'
+- extendedWaitUntil:
+    visible: 'Da, uradi'
+    timeout: 15000
+- tapOn: 'Da, uradi'
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Termini i uputi'
+- scrollUntilVisible:
+    element: '.*15.01.2027.*10:00.*'
+    direction: DOWN
+    timeout: 60000
+- scrollUntilVisible:
+    element: '.*15.03.2027.*09:30.*'
+    direction: DOWN
+    timeout: 60000

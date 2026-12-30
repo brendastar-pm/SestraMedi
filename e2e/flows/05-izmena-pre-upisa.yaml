@@ -1,0 +1,42 @@
+appId: com.sestramedi.app
+name: 'LEK-03 The card is corrected before the yes'
+tags:
+  - LEK-03
+---
+- runFlow: ../common/start.yaml
+- runFlow:
+    file: ../common/add-document.yaml
+    env:
+      FILE: '1-izvestaj-kardiologa'
+- scrollUntilVisible:
+    element: 'Lasix 40 mg'
+    direction: DOWN
+    timeout: 60000
+- tapOn: 'Lasix 40 mg'
+- scrollUntilVisible:
+    element: 'Dodaj u Lekove i raspored'
+    direction: DOWN
+    timeout: 60000
+- tapOn: 'Dodaj u Lekove i raspored'
+- extendedWaitUntil:
+    visible: 'Upisala sam u „Lekovi“: 4.*'
+    timeout: 15000
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Lekovi'
+- scrollUntilVisible:
+    element: 'Aspirin protect 100 mg'
+    direction: DOWN
+    timeout: 60000
+- assertNotVisible: 'Lasix 40 mg'
+- tapOn: 'Razgovor'
+- runFlow:
+    file: ../common/menu.yaml
+    env:
+      PAGE: 'Danas'
+- scrollUntilVisible:
+    element: 'Aspirin protect 100 mg'
+    direction: DOWN
+    timeout: 60000
+- assertNotVisible: 'Lasix 40 mg'
