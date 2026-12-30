@@ -90,7 +90,7 @@ jobs:
         run: |
           sudo apt-get install -y -qq imagemagick >/dev/null
           grep -rhE "FATAL EXCEPTION|ANR in|AndroidRuntime|ReactNativeJS.*(E|W) " --include=device-logcat.txt -A6 e2e/results | sort -u | head -60 || true
-          find e2e/results -name '*.png' ! -name '*runFlow*' | sort | head -40 | while read -r f; do
+          find e2e/results -name '*.png' -name 'step-*' ! -name '*runFlow*' | sort | head -40 | while read -r f; do
             echo "SLIKA $(basename "$f")"
             convert "$f" -resize 400x -quality 35 jpg:- | base64 -w0; echo
           done
